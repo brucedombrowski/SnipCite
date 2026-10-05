@@ -57,6 +57,9 @@ const CASES = [
   {
     name: 'edited citation in manifest.json is caught',
     expect: 'records',
+    // The unrelated checks must stay green. Each check takes its own baseline for exactly this
+    // reason: a cascade would make the report say which part of the bundle is wrong incorrectly.
+    alsoOk: ['sequence', 'bundleHash', 'images', 'noOrphans'],
     async damage(dir) {
       await patchManifest(dir, (m) => {
         m.records[0].citations.mla9 = 'Fabricated, A. "Invented Source." Nowhere, 2026.';
@@ -171,6 +174,10 @@ async function main() {
         verdict = failed.includes(testCase.expect);
       }
 
+      // Checks the case says should stay green must actually be green.
+      const wronglyFailed = (testCase.alsoOk || []).filter((name) => failed.includes(name));
+      if (wronglyFailed.length) verdict = false;
+
       if (verdict) {
         const detail = testCase.expect === null ? 'clean' : `${testCase.expect} failed as expected`;
         console.log(`  ok    ${testCase.name} (${detail})`);
@@ -180,6 +187,9 @@ async function main() {
         console.log(
           `        expected check "${testCase.expect}" to fail; failing checks were [${failed.join(', ') || 'none'}]`
         );
+        if (wronglyFailed.length) {
+          console.log(`        these should have stayed green: ${wronglyFailed.join(', ')}`);
+        }
         for (const p of result.problems.slice(0, 3)) console.log(`        - ${p}`);
       }
     } finally {

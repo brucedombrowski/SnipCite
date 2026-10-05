@@ -106,7 +106,9 @@ export async function verify(bundle) {
   if (!records.length) problems.push(`${MANIFEST_JSON} contains no records`);
 
   // --- 3 & 4. each record is valid and hashes to what it claims ------------------------------
-  const before = problems.length;
+  // Each check takes its own baseline, so one failing group does not drag the next down with it
+  // and hide which part of the bundle is actually wrong.
+  let before = problems.length;
   for (const record of records) {
     problems.push(...validateRecord(record));
     problems.push(...(await verifyRecordHashes(record)));
@@ -114,6 +116,7 @@ export async function verify(bundle) {
   checks.records = problems.length === before;
 
   // --- 5. keys run 1..N, no gaps, no duplicates ----------------------------------------------
+  before = problems.length;
   const seqs = records.map((r) => r.seq).sort((a, b) => a - b);
   const seen = new Set();
   for (const [i, seq] of seqs.entries()) {
