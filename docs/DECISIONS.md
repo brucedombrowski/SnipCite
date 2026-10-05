@@ -228,3 +228,38 @@ it came from, so two captures of a single-page app at different states share a `
 differ in `sourceHash`. The citation can only name the URL — that is a limitation of citing such a
 page at all rather than of this tool — and `cssSelector`, `scrollY`, and `capturedAt` are recorded
 to help re-find the state.
+
+---
+
+## 2026-10-05 — Which hash mismatch is an alarm
+
+Bruce: *"Ok so images maintain different hashes. But if the extracted text hash mismatches, that is
+alarm trigger?"*
+
+Yes — but the question has two halves that mean different things, and only the second needed a
+tool.
+
+**Within one bundle**, `textSha256` must equal the digest of the `.txt` file beside the snip and of
+`content.extractedText` in the manifest. There is no innocent reason for those to disagree, so a
+mismatch means the bundle was edited or corrupted after it was written. `verify-bundle.mjs` has
+always caught this and `selftest.mjs` proves it. Unambiguous alarm.
+
+**Across two captures**, nothing was comparing anything. That is the gap `compare-bundles.mjs`
+fills, and the useful part is that which digest moved says what happened:
+
+| Moved | Means | How it is reported |
+|---|---|---|
+| `imageSha256` only | a box drawn differently, or a different display | re-captured — not a change |
+| `sourceHash`, text unchanged | retitled page, byline added, date corrected | changed attribution |
+| `textSha256` | the words changed | `TEXT CHANGED`, with a word-level diff, exit 1 |
+
+Records are paired by source URL rather than by citation key, because two bundles captured months
+apart have independent key spaces and S0004 in one has nothing to do with S0004 in the other.
+
+The diff is word-level rather than character-level: the question a reader has is *what does it say
+now*, and a character diff of changed prose is unreadable. It is bounded — past a few thousand
+words the quadratic table costs more than the answer is worth, so very long passages report where
+they first diverge instead.
+
+This is also the deferred "re-capture and diff" item from the original plan, and it only became
+cheap to build once `sourceHash` existed to separate a re-drag from a real change.

@@ -96,7 +96,17 @@ using:
 change can be evaluated against an unchanged corpus and any difference in the result is
 attributable to the prompt.
 
-**Drift becomes visible.** Re-snip a source months later and compare `sourceHash`. Different means
+**Drift becomes visible.** Re-snip your sources into a second bundle months later and run:
+
+```sh
+node tools/compare-bundles.mjs ./bundle-may ./bundle-october
+```
+
+It pairs sources by URL and separates the three things that can differ: a box drawn differently
+(reported, not alarming), attribution that moved while the words held (worth a look), and **text
+that changed** (the alarm — reported with a word-level diff, exit 1).
+
+Doing it by hand instead, compare `sourceHash`. Different means
 the text you cited changed — worth knowing before publishing, and otherwise nearly impossible to
 notice. Compare `sourceHash` rather than `contentHash` for this: `contentHash` includes the image,
 so it would also differ because you drew the box a few pixels differently, which tells you nothing
