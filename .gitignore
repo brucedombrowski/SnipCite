@@ -1,0 +1,15 @@
+# macOS
+.DS_Store
+
+# Node (tools/ are dependency-free; this is belt-and-braces)
+node_modules/
+npm-debug.log*
+
+# Local scratch
+scratch/
+*.local.*
+
+# Real capture bundles must never be committed. fixtures/ is the only
+# exception, and it holds synthetic content only.
+captures/
+bundles/
