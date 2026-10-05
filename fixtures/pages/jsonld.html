@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Browser tab title that should lose</title>
+<link rel="canonical" href="/ops/flight-planning">
+<meta property="og:title" content="OpenGraph title that should also lose">
+<meta property="og:site_name" content="Example Space Agency">
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", "name": "Example Space Agency" },
+    {
+      "@type": "NewsArticle",
+      "headline": "Flight Planning Integration Panel",
+      "author": [{ "@type": "Person", "name": "Dana Rivera" }],
+      "datePublished": "2026-03-11",
+      "dateModified": "2026-04-02",
+      "publisher": { "@type": "Organization", "name": "Example Space Agency" }
+    }
+  ]
+}
+</script>
+<html lang="en">
+<body>
+  <main>
+    <article>
+      <h1>Flight Planning Integration Panel</h1>
+      <p id="first">The panel reviews each increment timeline four weeks before execution.</p>
+      <p id="second">Changes after the freeze date slip to the following increment.</p>
+    </article>
+  </main>
+  <script>document.title = 'Browser tab title that should lose';</script>
+</body>

@@ -1,0 +1,236 @@
+#!/usr/bin/env node
+/**
+ * Run the content script against real pages in a real browser.
+ *
+ * The metadata ladder and the text extractor are the two parts of SnipCite that cannot be checked
+ * without a DOM — and checking them against a hand-rolled fake DOM would only confirm that the
+ * fake agrees with the code. So this serves fixture pages over localhost, drives headless Chrome
+ * over the DevTools Protocol, and evaluates `content/snip.js` in each page.
+ *
+ * The content script is loaded as source with a stubbed `chrome.runtime.onMessage` that captures
+ * its listener; the listener is then called directly. No extension is installed, which keeps the
+ * test about extraction rather than about Chrome's extension plumbing.
+ *
+ * Node only, no dependencies — Node 22+ supplies the WebSocket.
+ *
+ * Usage: node tools/page-test.mjs
+ */
+
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import { dirname, join, resolve, extname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { launch } from './cdp.mjs';
+
+const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+const PAGES = join(ROOT, 'fixtures', 'pages');
+
+/**
+ * Declared above `await main()` on purpose.
+ *
+ * Top-level await runs main() before the rest of this module's body is evaluated, so anything
+ * declared below it is still in its temporal dead zone while the server is answering requests.
+ * With this further down the file every page quietly 404'd and every assertion failed against an
+ * empty document — which looked exactly like a broken extractor.
+ */
+const TYPES = { '.html': 'text/html; charset=utf-8', '.css': 'text/css', '.js': 'text/javascript' };
+
+let failures = 0;
+let checks = 0;
+
+await main();
+
+async function main() {
+  const snipSource = await readFile(join(ROOT, 'src', 'content', 'snip.js'), 'utf8');
+  const { server, origin } = await serve();
+
+  let browser;
+  try {
+    browser = await launch();
+  } catch (err) {
+    server.close();
+    console.log(`skipped: ${err.message}`);
+    process.exit(0);
+  }
+
+  try {
+    await metadataTests(browser, origin, snipSource);
+    await regionTests(browser, origin, snipSource);
+  } finally {
+    await browser.close();
+    server.close();
+  }
+
+  console.log('');
+  if (failures) {
+    console.log(`${failures} of ${checks} page checks failed`);
+    process.exit(1);
+  }
+  console.log(`all ${checks} page checks passed`);
+}
+
+/* ---------------------------------------------------------------- the tests */
+
+async function metadataTests(browser, origin, snipSource) {
+  console.log('metadata ladder');
+
+  // JSON-LD outranks OpenGraph and the tab title, and reads through an @graph.
+  let page = await capture(browser, `${origin}/jsonld.html`, snipSource, 'viewport');
+  is('jsonld: title from JSON-LD, not og: or <title>', page.page.pageTitle, 'Flight Planning Integration Panel');
+  is('jsonld: provenance records the tier', page.page.provenance.pageTitle, 'jsonld');
+  is('jsonld: author from JSON-LD', page.page.authors.join('; '), 'Dana Rivera');
+  is('jsonld: published date', page.page.publishedDate, '2026-03-11');
+  is('jsonld: modified date', page.page.modifiedDate, '2026-04-02');
+  is('jsonld: site name', page.page.siteName, 'Example Space Agency');
+  is('jsonld: canonical resolved to absolute', page.page.canonicalUrl, `${origin}/ops/flight-planning`);
+  ok('jsonld: text extracted', page.text.includes('four weeks before execution'));
+
+  // Highwire tags, the academic case, including repeated citation_author.
+  page = await capture(browser, `${origin}/highwire.html`, snipSource, 'viewport');
+  is('highwire: title', page.page.pageTitle, 'Deterministic Capture for Grounded Generation');
+  is('highwire: provenance', page.page.provenance.pageTitle, 'highwire');
+  is('highwire: both authors', page.page.authors.join(' | '), 'Rivera, Dana | Okafor, Ngozi');
+  // The content script hands back raw strings; lib/dates.js does the parsing in the worker, and
+  // is tested there. What matters here is that the right tag was read, slashes and all.
+  is('highwire: date read verbatim from citation_publication_date', page.page.publishedDate, '2025/11/19');
+  is('highwire: journal becomes site name', page.page.siteName, 'Example Technical Reports Server');
+
+  // Dublin Core, common on government sites, with a month-only date.
+  page = await capture(browser, `${origin}/dublincore.html`, snipSource, 'viewport');
+  is('dublincore: publisher', page.page.publisher, 'Example Vendor Corporation');
+  is('dublincore: provenance', page.page.provenance.publisher, 'dublincore');
+  is('dublincore: month-only date', page.page.publishedDate, '2026-08');
+  is('dublincore: title falls back to <title>', page.page.pageTitle, 'Interface Control, Revision C');
+  is('dublincore: title provenance is the weakest tier', page.page.provenance.pageTitle, 'dom');
+
+  // The case that matters most: a page that states nothing must yield nothing.
+  page = await capture(browser, `${origin}/bare.html`, snipSource, 'viewport');
+  is('bare: title from <title>', page.page.pageTitle, 'A page with no metadata at all');
+  is('bare: no author invented', page.page.authors.length, 0);
+  is('bare: author provenance is none', page.page.provenance.authors, 'none');
+  is('bare: no date invented', page.page.publishedDate, '');
+  is('bare: date provenance is none', page.page.provenance.publishedDate, 'none');
+  is('bare: no site name invented', page.page.siteName, '');
+  is('bare: no canonical invented', page.page.canonicalUrl, '');
+}
+
+async function regionTests(browser, origin, snipSource) {
+  console.log('');
+  console.log('region text extraction');
+
+  // Three 200px bands. A region over the middle band must take the middle band's text and nothing
+  // else — this is the check that would catch an off-by-a-device-pixel-ratio in the geometry.
+  const middle = await captureRect(browser, `${origin}/regions.html`, snipSource, {
+    x: 0, y: 210, width: 600, height: 180,
+  });
+  ok('region: middle band included', middle.includes('MIDDLE BAND TEXT'));
+  ok('region: second middle paragraph included', middle.includes('MIDDLE SECOND PARAGRAPH'));
+  ok('region: top band excluded', !middle.includes('TOP BAND TEXT'));
+  ok('region: bottom band excluded', !middle.includes('BOTTOM BAND TEXT'));
+  ok('region: paragraphs separated by a blank line', /MIDDLE BAND TEXT\n\nMIDDLE SECOND/.test(middle));
+
+  // A region over nothing yields nothing rather than falling back to the whole page.
+  const empty = await captureRect(browser, `${origin}/regions.html`, snipSource, {
+    x: 900, y: 10, width: 200, height: 60,
+  });
+  is('region: empty area yields no text', empty, '');
+
+  // A band only grazed at its edge is left out: a line follows the majority of itself.
+  const grazing = await captureRect(browser, `${origin}/regions.html`, snipSource, {
+    x: 0, y: 198, width: 600, height: 20,
+  });
+  ok('region: a barely-clipped line is excluded', !grazing.includes('MIDDLE BAND TEXT'));
+}
+
+/* ---------------------------------------------------------------- driving the page */
+
+/**
+ * Load the content script into the page with a stubbed chrome.runtime, then call its listener.
+ */
+async function capture(browser, url, snipSource, mode) {
+  await browser.navigate(url);
+  return browser.evaluate(`(async () => {
+    let listener = null;
+    window.chrome = { runtime: { onMessage: { addListener: (fn) => { listener = fn; } } } };
+    delete window.__snipciteInstalled;
+    ${snipSource}
+    return await new Promise((resolve) => listener({ type: 'snipcite:begin', mode: ${JSON.stringify(mode)} }, null, resolve));
+  })()`);
+}
+
+/**
+ * Region mode normally waits for a drag. The overlay is UI, not extraction, so the test calls the
+ * internal text extractor with an explicit rectangle instead — which is also the only way to test
+ * specific geometry deterministically.
+ */
+async function captureRect(browser, url, snipSource, rect) {
+  await browser.navigate(url);
+  return browser.evaluate(`(async () => {
+    let listener = null;
+    window.chrome = { runtime: { onMessage: { addListener: (fn) => { listener = fn; } } } };
+    delete window.__snipciteInstalled;
+    window.__snipciteTestHook = null;
+    ${exposeTextInRect(snipSource)}
+    return window.__snipciteTestHook.textInRect(${JSON.stringify(rect)});
+  })()`);
+}
+
+/**
+ * Expose the content script's internal text extractor for testing.
+ *
+ * Appends to the IIFE that closes the file. Asserted rather than assumed, because a silent
+ * no-match here would leave the hook undefined and the failure would look like a bug in
+ * extraction rather than in the test.
+ */
+function exposeTextInRect(source) {
+  const anchor = '})();';
+  const at = source.lastIndexOf(anchor);
+  if (at === -1) throw new Error('content/snip.js no longer ends in an IIFE; the test hook needs updating');
+  return `${source.slice(0, at)}  window.__snipciteTestHook = { textInRect };\n${source.slice(at)}`;
+}
+
+/* ---------------------------------------------------------------- a local server */
+
+function serve() {
+  return new Promise((resolve) => {
+    const server = createServer(async (req, res) => {
+      const path = join(PAGES, req.url.split('?')[0]);
+      try {
+        const body = await readFile(path);
+        res.writeHead(200, { 'content-type': TYPES[extname(path)] || 'text/plain' });
+        res.end(body);
+      } catch {
+        // Chrome asks for /favicon.ico on every page; a 404 is the correct answer.
+        res.writeHead(404).end('not found');
+      }
+    });
+    server.listen(0, '127.0.0.1', () => {
+      resolve({ server, origin: `http://127.0.0.1:${server.address().port}` });
+    });
+  });
+}
+
+/* ---------------------------------------------------------------- assertions */
+
+function is(label, actual, expected) {
+  checks += 1;
+  if (actual === expected) {
+    console.log(`  ok    ${label}`);
+    return;
+  }
+  failures += 1;
+  console.log(`  FAIL  ${label}`);
+  console.log(`        expected ${JSON.stringify(expected)}`);
+  console.log(`        actual   ${JSON.stringify(actual)}`);
+}
+
+function ok(label, condition) {
+  checks += 1;
+  if (condition) {
+    console.log(`  ok    ${label}`);
+    return;
+  }
+  failures += 1;
+  console.log(`  FAIL  ${label}`);
+}
