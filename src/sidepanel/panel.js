@@ -18,7 +18,7 @@ import {
   undoLastSnip,
 } from '../lib/db.js';
 import { finalizeHashes } from '../lib/schema.js';
-import { shortHashSafe } from '../lib/schema-display.js';
+import { shortHash } from '../lib/hash.js';
 import { isSupported, pickParentFolder } from '../lib/fsx.js';
 import { describeTarget, reconnect, flushCollection, exportZip } from './sink.js';
 
@@ -447,9 +447,9 @@ function details(row) {
   const hashes = document.createElement('p');
   hashes.className = 'hashes';
   hashes.append(
-    `content ${shortHashSafe(record.contentHash)}`,
+    `content ${shortHash(record.contentHash)}`,
     document.createElement('br'),
-    `record  ${shortHashSafe(record.recordHash)}`,
+    `record  ${shortHash(record.recordHash)}`,
     document.createElement('br'),
     record.files.image ? record.files.image : 'no image (quotation)'
   );

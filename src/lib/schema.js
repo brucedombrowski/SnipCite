@@ -27,7 +27,7 @@
  */
 
 import { canonicalize, canonBlockText } from './canon.js';
-import { displayName } from './schema-display.js';
+import { normalizeNames as normalizeAuthors, displayName } from './names.js';
 import { sha256Canonical, sha256Text } from './hash.js';
 import { renderCitations } from './citation.js';
 import { parseDateParts, toCslDate, formatIso } from './dates.js';
@@ -208,7 +208,8 @@ export async function buildRecord(input) {
 
   const normalizedUser = {
     note: str(user.note),
-    tags: Array.isArray(user.tags) ? user.tags.map(str).filter(Boolean).sort() : [],
+    // Sorted and deduplicated, so two equivalent sets of tags cannot produce two record hashes.
+    tags: Array.isArray(user.tags) ? [...new Set(user.tags.map(str).filter(Boolean))].sort() : [],
     planStepId: user.planStepId == null ? null : str(user.planStepId),
   };
 
@@ -319,9 +320,9 @@ export const CSV_COLUMNS = [
   { key: 'note', header: 'note', get: (r) => r.user.note },
 ];
 
-// Display formatting lives in schema-display.js so corpus.js can use it without importing
-// record construction. Re-exported here because CSV_COLUMNS above needs it too.
-export { displayName } from './schema-display.js';
+// Name handling lives in names.js so corpus.js and citation.js can use it without importing
+// record construction. Re-exported because CSV_COLUMNS above needs it.
+export { displayName } from './names.js';
 
 /* ---------------------------------------------------------------- validation */
 
@@ -453,50 +454,6 @@ function compact(obj) {
   for (const [k, v] of Object.entries(obj)) {
     if (v !== undefined && v !== '' && v !== null) out[k] = v;
   }
-  return out;
-}
-
-/**
- * Coerce extracted author values into CSL names.
- *
- * An extractor usually hands back a plain string. A string containing a comma is read as
- * "Family, Given"; anything else is split on the last space, which is right far more often than
- * it is wrong for Western names and is the convention every citation tool uses. A single-word
- * name becomes a literal, because "NASA" is an organization and not a surname.
- */
-function normalizeAuthors(authors) {
-  if (!authors) return [];
-  const list = Array.isArray(authors) ? authors : [authors];
-  const out = [];
-
-  for (const raw of list) {
-    if (!raw) continue;
-
-    if (typeof raw === 'object') {
-      const literal = str(raw.literal);
-      if (literal) { out.push({ literal }); continue; }
-      const family = str(raw.family);
-      const given = str(raw.given);
-      if (family) out.push(given ? { family, given } : { family });
-      continue;
-    }
-
-    const name = str(raw);
-    if (!name) continue;
-
-    if (name.includes(',')) {
-      const [family, ...restParts] = name.split(',');
-      const given = str(restParts.join(','));
-      const fam = str(family);
-      if (fam) out.push(given ? { family: fam, given } : { family: fam });
-      continue;
-    }
-
-    const words = name.split(' ').filter(Boolean);
-    if (words.length < 2) { out.push({ literal: name }); continue; }
-    out.push({ family: words[words.length - 1], given: words.slice(0, -1).join(' ') });
-  }
-
   return out;
 }
 

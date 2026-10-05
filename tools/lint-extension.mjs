@@ -6,6 +6,9 @@
  * tries to load it — and by then the failure shows up as a blank panel or a silent listener. These
  * checks cost nothing and run in CI.
  *
+ *   0. Every script parses. Cheap, and it catches the class of mistake a careless edit makes —
+ *      a duplicated declaration, an unbalanced brace — which otherwise surfaces only when the
+ *      one test that happens to import that module runs.
  *   1. Every path the manifest names exists.
  *   2. Every relative import resolves to a real file.
  *   3. The pure modules stay pure: no chrome.*, no DOM. They are imported by Node tools, where
@@ -20,8 +23,12 @@
  */
 
 import { readFile, readdir, stat } from 'node:fs/promises';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+
+const execFileAsync = promisify(execFile);
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const SRC = join(ROOT, 'src');
@@ -34,7 +41,7 @@ const PURE_MODULES = [
   'lib/citation.js',
   'lib/csv.js',
   'lib/schema.js',
-  'lib/schema-display.js',
+  'lib/names.js',
   'lib/corpus.js',
   'lib/bundle.js',
 ];
@@ -58,6 +65,7 @@ async function main() {
   const files = await walk(SRC);
   const scripts = files.filter((f) => f.endsWith('.js'));
 
+  await checkSyntax(scripts);
   await checkManifestPaths(manifest);
   await checkImports(scripts);
   await checkPurity();
@@ -74,6 +82,24 @@ async function main() {
 }
 
 /* ---------------------------------------------------------------- checks */
+
+async function checkSyntax(scripts) {
+  // node --check parses ES modules directly, so this needs no parser of its own.
+  const results = await Promise.all(
+    scripts.map(async (file) => {
+      try {
+        await execFileAsync(process.execPath, ['--check', file]);
+        return null;
+      } catch (err) {
+        const message = String(err.stderr || err.message)
+          .split('\n')
+          .find((line) => /Error/.test(line)) || 'failed to parse';
+        return `${rel(file)} does not parse: ${message.trim()}`;
+      }
+    })
+  );
+  problems.push(...results.filter(Boolean));
+}
 
 async function checkManifestPaths(manifest) {
   const paths = [

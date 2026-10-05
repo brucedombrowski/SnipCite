@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== unit tests =="
+node --test tests/
+
+echo
 echo "== lint the extension =="
 node tools/lint-extension.mjs
 

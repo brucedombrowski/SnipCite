@@ -16,7 +16,8 @@
  */
 
 import { canonicalize } from './canon.js';
-import { displayName, shortHashSafe } from './schema-display.js';
+import { displayName } from './names.js';
+import { shortHash } from './hash.js';
 
 /**
  * Render `corpus.md`.
@@ -96,10 +97,10 @@ function renderBlock(record) {
   if (record.files.image) {
     lines.push(
       `- **Image:** ${record.files.image} (${c.imageWidth}×${c.imageHeight}px, ` +
-        `sha256 ${shortHashSafe(c.imageSha256)})`
+        `sha256 ${shortHash(c.imageSha256)})`
     );
   }
-  lines.push(`- **Capture:** ${c.kind} · content hash ${shortHashSafe(record.contentHash)}`);
+  lines.push(`- **Capture:** ${c.kind} · content hash ${shortHash(record.contentHash)}`);
 
   if (record.user.tags.length) lines.push(`- **Tags:** ${record.user.tags.join(', ')}`);
   if (record.user.note) lines.push(`- **Note:** ${collapse(record.user.note)}`);

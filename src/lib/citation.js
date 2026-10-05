@@ -17,6 +17,7 @@
  */
 
 import { fromCslDate, formatMla, formatApa, formatChicago } from './dates.js';
+import { normalizeNames, invertedName as inverted, naturalName as natural } from './names.js';
 
 /**
  * @typedef {{family?: string, given?: string, literal?: string}} CslName
@@ -33,11 +34,24 @@ import { fromCslDate, formatMla, formatApa, formatChicago } from './dates.js';
  */
 export function renderCitations(csl) {
   const c = csl || {};
+  // An entry with no title, no author, and no URL describes nothing. Each renderer would
+  // otherwise emit its date placeholder alone — APA's "(n.d.)." attached to no work at all.
+  if (!hasAnySubstance(c)) return { mla9: '', apa7: '', chicagoNB: '' };
   return {
     mla9: renderMla9(c),
     apa7: renderApa7(c),
     chicagoNB: renderChicagoNB(c),
   };
+}
+
+/** Whether there is a work here to cite, as opposed to an empty shell. */
+function hasAnySubstance(csl) {
+  return Boolean(
+    clean(csl.title) ||
+    clean(csl.URL) ||
+    clean(csl['container-title']) ||
+    normalizeNames(csl.author).length
+  );
 }
 
 /* ---------------------------------------------------------------- MLA 9 */
@@ -235,33 +249,6 @@ function chicagoAuthors(authors) {
 
 /* ---------------------------------------------------------------- shared helpers */
 
-/**
- * Coerce whatever the extractor produced into usable CSL names, discarding empties.
- * A name with no family part but some text becomes a literal (corporate) name, which is how
- * "NASA" and "Boeing Defense, Space & Security" survive intact.
- */
-function normalizeNames(authors) {
-  if (!Array.isArray(authors)) return [];
-  const out = [];
-  for (const a of authors) {
-    if (!a) continue;
-    if (typeof a === 'string') {
-      const s = clean(a);
-      if (s) out.push({ literal: s });
-      continue;
-    }
-    const literal = clean(a.literal);
-    if (literal) {
-      out.push({ literal });
-      continue;
-    }
-    const family = clean(a.family);
-    const given = clean(a.given);
-    if (family) out.push(given ? { family, given } : { family });
-    else if (given) out.push({ literal: given });
-  }
-  return out;
-}
 
 /**
  * The author's name when the work has exactly one author and that author is a corporate
@@ -271,18 +258,6 @@ function normalizeNames(authors) {
 function soleLiteral(authors) {
   const list = normalizeNames(authors);
   return list.length === 1 && list[0].literal ? list[0].literal : '';
-}
-
-/** `Dombrowski, Bruce` — or the literal name unchanged, since a corporation has no given name. */
-function inverted(name) {
-  if (name.literal) return name.literal;
-  return name.given ? `${name.family}, ${name.given}` : name.family;
-}
-
-/** `Bruce Dombrowski` */
-function natural(name) {
-  if (name.literal) return name.literal;
-  return name.given ? `${name.given} ${name.family}` : name.family;
 }
 
 /**
