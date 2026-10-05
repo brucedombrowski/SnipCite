@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 echo "== unit tests =="
-node --test tests/
+node --test tests/*.test.mjs
 
 echo
 echo "== lint the extension =="

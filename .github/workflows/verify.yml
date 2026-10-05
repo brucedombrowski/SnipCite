@@ -22,7 +22,7 @@ jobs:
 
       - name: Unit tests
         # The pure modules, which the fixture bundle only exercises incidentally.
-        run: node --test tests/
+        run: node --test tests/*.test.mjs
 
       - name: Lint the extension
         # No build step means a moved file or an undeclared permission would otherwise surface
