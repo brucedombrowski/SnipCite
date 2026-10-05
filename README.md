@@ -113,10 +113,12 @@ It skips cleanly if there is no Chrome.
 | `ui-test.mjs` | The side panel and options page running their real module graphs against a real IndexedDB |
 | `make-fixture.mjs` | That regenerating the fixture changes nothing, so a format shift cannot pass unnoticed |
 
-Two things need a person, because Chrome requires one: a capture (`activeTab` is granted only by a
-real shortcut, toolbar click, or context-menu click) and the folder picker. Chrome 137 and later
-also ignore `--load-extension`, so loading unpacked is itself a manual step. See
-`docs/DECISIONS.md`.
+Some things need a person, because Chrome requires one: loading unpacked (Chrome 137 and later
+ignore `--load-extension`), a capture (`activeTab` is granted only by a real shortcut, toolbar
+click, or context-menu click), and the folder picker. There is also one hardware case no single
+machine covers — crop accuracy across two displays of different pixel densities.
+
+`docs/MANUAL-TESTS.md` is the checklist for those, in order, with what to expect at each step.
 
 ## Known limits
 
