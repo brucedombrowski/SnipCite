@@ -1,0 +1,32 @@
+name: verify
+
+# The fixture bundle is the executable definition of the on-disk format. If a change to any
+# pure module alters a hash, the format changed -- and this job is where that becomes visible
+# instead of being discovered months later in a bundle that no longer verifies.
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify the committed fixture bundle
+        run: node tools/verify-bundle.mjs fixtures/sample-bundle
+
+      - name: Prove the verifier catches tampering
+        run: node tools/selftest.mjs
+
+      - name: Confirm the fixture is reproducible
+        # Regenerating must be a no-op. A diff here means the format shifted without the
+        # fixture being updated to match, which is the one thing CI must never let through.
+        run: |
+          node tools/make-fixture.mjs
+          git diff --exit-code -- fixtures/sample-bundle

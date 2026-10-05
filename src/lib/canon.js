@@ -30,6 +30,19 @@ export function canonString(s) {
 }
 
 /**
+ * Normalize a block of captured text to its stored form.
+ *
+ * Beyond LF and NFC this strips trailing whitespace, because trailing blank lines are an artifact
+ * of how a page happened to be marked up rather than part of what it said — and because the
+ * stored string must correspond exactly to the `.txt` file written beside the PNG. The file is
+ * this value plus one final newline; nothing else differs. That correspondence is what lets the
+ * verifier check a text file against `content.textSha256`.
+ */
+export function canonBlockText(s) {
+  return canonString(String(s || '')).replace(/[ \t]+$/gm, '').replace(/\s+$/, '');
+}
+
+/**
  * Serialize a value to canonical JSON.
  * @param {unknown} value
  * @returns {string}

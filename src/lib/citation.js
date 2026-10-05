@@ -289,9 +289,15 @@ function natural(name) {
  * Wrap a title in quotation marks with the terminal period inside them, which is what MLA and
  * Chicago both want. A title that already ends in `?` or `!` keeps its own punctuation and does
  * not also get a period.
+ *
+ * Double quotes inside the title become single quotes. Page titles like
+ * `Interface Control, Revision C — "As Flown"` are common, and nesting double quotes inside
+ * double quotes leaves the reader unable to tell where the title ends. Both style guides call
+ * for the inner pair to drop to single quotes. The captured `pageTitle` keeps its original
+ * punctuation — only the rendered citation is adjusted.
  */
 function quoted(title) {
-  const t = title.replace(/[.\s]+$/, '');
+  const t = title.replace(/"/g, "'").replace(/[.\s]+$/, '');
   return /[?!]$/.test(t) ? `"${t}"` : `"${t}."`;
 }
 

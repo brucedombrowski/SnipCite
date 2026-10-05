@@ -1,0 +1,6 @@
+The Flight Planning Integration Panel reviews each increment timeline four weeks before
+execution. Payload developers submit constraint changes through the working agreement
+rather than directly to the timeline.
+
+Changes submitted after the freeze date are deferred to the following increment unless the
+payload is flagged as time-critical.

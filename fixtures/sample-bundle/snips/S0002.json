@@ -1,0 +1,82 @@
+{
+  "capture": {
+    "capturedAt": "2026-10-04T14:31:47Z",
+    "capturedAtLocal": "2026-10-04T09:31:47-05:00",
+    "cssSelector": "",
+    "devicePixelRatio": 2,
+    "extensionVersion": "0.1.0",
+    "id": "fixture-0002",
+    "iframeOverlap": false,
+    "region": null,
+    "scrollX": 0,
+    "scrollY": 0,
+    "timezone": "America/Chicago",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+    "viewportHeight": 900,
+    "viewportWidth": 1440,
+    "zoom": 1
+  },
+  "citationKey": "S0002",
+  "citations": {
+    "accessed": "2026-10-04",
+    "apa7": "Interface Control, Revision C — \"As Flown\". (2026, August). Example Vendor Portal. https://portal.example-vendor.test/docs/interface-control",
+    "chicagoNB": "\"Interface Control, Revision C — 'As Flown'.\" Example Vendor Portal. Example Vendor Corporation. August 2026. https://portal.example-vendor.test/docs/interface-control.",
+    "mla9": "\"Interface Control, Revision C — 'As Flown'.\" Example Vendor Portal, Example Vendor Corporation, Aug. 2026, portal.example-vendor.test/docs/interface-control. Accessed 4 Oct. 2026."
+  },
+  "content": {
+    "authors": [],
+    "canonicalUrl": "",
+    "csl": {
+      "URL": "https://portal.example-vendor.test/docs/interface-control",
+      "container-title": "Example Vendor Portal",
+      "issued": {
+        "date-parts": [
+          [
+            2026,
+            8
+          ]
+        ]
+      },
+      "publisher": "Example Vendor Corporation",
+      "title": "Interface Control, Revision C — \"As Flown\"",
+      "type": "webpage"
+    },
+    "domain": "portal.example-vendor.test",
+    "extractedText": "Revision C supersedes Revision B in its entirety. Signal definitions in Table 4 moved to\nAppendix D; no electrical values changed.",
+    "imageHeight": 1800,
+    "imageSha256": "8c921e29a0103bcca5314b62bcdc333984750bf4e6953966f2c0d00f78caf0af",
+    "imageWidth": 2880,
+    "kind": "viewport",
+    "language": "en",
+    "modifiedDate": "",
+    "pageTitle": "Interface Control, Revision C — \"As Flown\"",
+    "provenance": {
+      "authors": "none",
+      "pageTitle": "dom",
+      "publishedDate": "dublincore",
+      "publisher": "dublincore",
+      "siteName": "opengraph"
+    },
+    "publishedDate": "2026-08",
+    "publisher": "Example Vendor Corporation",
+    "siteName": "Example Vendor Portal",
+    "sourceUrl": "https://portal.example-vendor.test/docs/interface-control",
+    "textSha256": "a171412fe8cd279b4cb464754fc3105f87fdda3ea8da8f0409e735d64ba9f63d"
+  },
+  "contentHash": "e106e10542df6ba4d3ce70fde3b5a22ecaf781838ac1c142d0551d49a02ffdc5",
+  "files": {
+    "image": "snips/S0002__portal-example-vendor-test__interface-control-revision-c-as-flown.png",
+    "sidecar": "snips/S0002.json",
+    "text": "snips/S0002.txt"
+  },
+  "recordHash": "b3eef2530bb291bd16311d2fb7f974739513f3709b5c83d9a1dbecb205f9a840",
+  "schemaVersion": 1,
+  "seq": 2,
+  "user": {
+    "note": "",
+    "planStepId": null,
+    "tags": [
+      "icd"
+    ]
+  }
+}

@@ -26,7 +26,7 @@
  * Pure. No Chrome APIs, no DOM.
  */
 
-import { canonicalize } from './canon.js';
+import { canonicalize, canonBlockText } from './canon.js';
 import { displayName } from './schema-display.js';
 import { sha256Canonical, sha256Text } from './hash.js';
 import { renderCitations } from './citation.js';
@@ -156,7 +156,9 @@ export async function buildRecord(input) {
   }
 
   const key = citationKey(seq);
-  const text = String(extractedText || '');
+  // Normalized here, once, so every capture mode stores text the same way and the stored string
+  // corresponds exactly to the .txt file written beside the snip.
+  const text = canonBlockText(extractedText);
   const publishedParts = parseDateParts(page.publishedDate);
   const modifiedParts = parseDateParts(page.modifiedDate);
   const authors = normalizeAuthors(page.authors);

@@ -15,6 +15,7 @@
  * Pure. No Chrome APIs, no DOM.
  */
 
+import { canonicalize } from './canon.js';
 import { displayName, shortHashSafe } from './schema-display.js';
 
 /**
@@ -135,6 +136,12 @@ function blockquote(text) {
  * Flat and lean on purpose. This is the ingestion path for code, so it carries what a retrieval
  * or chunking step needs and leaves the exhaustive record to manifest.json.
  *
+ * Lines go through `canonicalize` rather than `JSON.stringify` because the embedded `citations`
+ * object would otherwise serialize in whatever order it was built in — and a record read back
+ * from the key-sorted manifest.json is built in a different order than one fresh from a capture.
+ * The verifier regenerates this file and compares bytes, so the output has to be a function of
+ * the data alone and not of how the object happened to be assembled.
+ *
  * @param {object[]} records
  * @returns {string}
  */
@@ -143,7 +150,7 @@ export function renderCorpusJsonl(records) {
   return ordered
     .map((record) => {
       const c = record.content;
-      return JSON.stringify({
+      return canonicalize({
         key: record.citationKey,
         kind: c.kind,
         title: c.pageTitle,

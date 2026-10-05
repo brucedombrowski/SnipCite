@@ -1,0 +1,1 @@
+Software developed under a funded agreement shall be released under an approved open source license unless an export control determination states otherwise.

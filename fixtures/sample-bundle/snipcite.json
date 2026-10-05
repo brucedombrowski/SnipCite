@@ -1,0 +1,22 @@
+{
+  "bundleHash": "ba35b7e2e582e358d3818dd3f23c4b17bc58f6ae1aa2e66b4fd69d4e9cd03a9e",
+  "createdAt": "2026-10-04T14:20:00Z",
+  "domains": {
+    "example-space-agency.test": 1,
+    "portal.example-vendor.test": 1,
+    "standards.example-agency.test": 1
+  },
+  "firstKey": "S0001",
+  "id": "fixture-collection-0001",
+  "kinds": {
+    "quote": 1,
+    "region": 1,
+    "viewport": 1
+  },
+  "lastKey": "S0003",
+  "schemaVersion": 1,
+  "snipCount": 3,
+  "title": "SnipCite Fixture Bundle",
+  "tool": "SnipCite",
+  "updatedAt": "2026-10-04T14:40:02Z"
+}

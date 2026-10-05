@@ -1,0 +1,100 @@
+{
+  "capture": {
+    "capturedAt": "2026-10-04T14:22:09Z",
+    "capturedAtLocal": "2026-10-04T09:22:09-05:00",
+    "cssSelector": "main > article > section:nth-of-type(2)",
+    "devicePixelRatio": 2,
+    "extensionVersion": "0.1.0",
+    "id": "fixture-0001",
+    "iframeOverlap": false,
+    "region": {
+      "height": 306,
+      "width": 720,
+      "x": 120,
+      "y": 240
+    },
+    "scrollX": 0,
+    "scrollY": 1180,
+    "timezone": "America/Chicago",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36",
+    "viewportHeight": 900,
+    "viewportWidth": 1440,
+    "zoom": 1
+  },
+  "citationKey": "S0001",
+  "citations": {
+    "accessed": "2026-10-04",
+    "apa7": "Rivera, D. (2026, March 11). Flight Planning Integration Panel. Example Space Agency. https://example-space-agency.test/ops/flight-planning",
+    "chicagoNB": "Rivera, Dana. \"Flight Planning Integration Panel.\" Example Space Agency. March 11, 2026. https://example-space-agency.test/ops/flight-planning.",
+    "mla9": "Rivera, Dana. \"Flight Planning Integration Panel.\" Example Space Agency, 11 Mar. 2026, example-space-agency.test/ops/flight-planning. Accessed 4 Oct. 2026."
+  },
+  "content": {
+    "authors": [
+      {
+        "family": "Rivera",
+        "given": "Dana"
+      }
+    ],
+    "canonicalUrl": "https://example-space-agency.test/ops/flight-planning",
+    "csl": {
+      "URL": "https://example-space-agency.test/ops/flight-planning",
+      "author": [
+        {
+          "family": "Rivera",
+          "given": "Dana"
+        }
+      ],
+      "container-title": "Example Space Agency",
+      "issued": {
+        "date-parts": [
+          [
+            2026,
+            3,
+            11
+          ]
+        ]
+      },
+      "title": "Flight Planning Integration Panel",
+      "type": "webpage"
+    },
+    "domain": "example-space-agency.test",
+    "extractedText": "The Flight Planning Integration Panel reviews each increment timeline four weeks before\nexecution. Payload developers submit constraint changes through the working agreement\nrather than directly to the timeline.\n\nChanges submitted after the freeze date are deferred to the following increment unless the\npayload is flagged as time-critical.",
+    "imageHeight": 612,
+    "imageSha256": "2930a2ca0278c5729c07952c1d5bfe9bacd9f84f3993e7d5b03a1a2200ec0f51",
+    "imageWidth": 1440,
+    "kind": "region",
+    "language": "en",
+    "modifiedDate": "2026-04-02",
+    "pageTitle": "Flight Planning Integration Panel",
+    "provenance": {
+      "authors": "jsonld",
+      "canonicalUrl": "dom",
+      "modifiedDate": "jsonld",
+      "pageTitle": "jsonld",
+      "publishedDate": "jsonld",
+      "siteName": "jsonld"
+    },
+    "publishedDate": "2026-03-11",
+    "publisher": "",
+    "siteName": "Example Space Agency",
+    "sourceUrl": "https://example-space-agency.test/ops/flight-planning?utm_source=newsletter",
+    "textSha256": "0d5f81e7ca1cdbb925a5dcb1d049d0a1d5964985b1c6f16074b718ce82dfcb97"
+  },
+  "contentHash": "38d85f72323155445d14526b40e21f616481cd426291ea1201169b212d9fbace",
+  "files": {
+    "image": "snips/S0001__example-space-agency-test__flight-planning-integration-panel.png",
+    "sidecar": "snips/S0001.json",
+    "text": "snips/S0001.txt"
+  },
+  "recordHash": "f05ab330aad483202fa9daf4776efb089f1aabb96c39c04677cbac0946fbe1d5",
+  "schemaVersion": 1,
+  "seq": 1,
+  "user": {
+    "note": "Freeze-date rule is the part people get wrong.",
+    "planStepId": null,
+    "tags": [
+      "fpip",
+      "timeline"
+    ]
+  }
+}
