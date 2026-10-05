@@ -15,6 +15,11 @@
  *
  * Usage:
  *   node tools/run-suite.mjs [--environment development|production-like] [--out results.json]
+ *                            [--only TP-DEV-020,TP-DEV-030]
+ *
+ *   --only  run just these steps. Intended for a quick loop, and required by
+ *           tools/procedure-test.mjs, which needs a real results file but would otherwise
+ *           re-enter this runner through the very step that invokes it.
  */
 
 import { execFile } from 'node:child_process';
@@ -42,17 +47,25 @@ async function main() {
   const args = process.argv.slice(2);
   const environment = valueOf(args, '--environment') || 'development';
   const outPath = valueOf(args, '--out');
+  const only = (valueOf(args, '--only') || '').split(',').map((s) => s.trim()).filter(Boolean);
 
   const matrix = JSON.parse(await readFile(join(ROOT, 'docs/verification-matrix.json'), 'utf8'));
-  const steps = matrix.steps.filter((s) => s.environment === environment && s.method === 'Automated');
+  const all = matrix.steps.filter((s) => s.environment === environment && s.method === 'Automated');
+  const steps = only.length ? all.filter((s) => only.includes(s.id)) : all;
 
   if (!steps.length) {
-    process.stderr.write(`no automated steps for environment "${environment}"\n`);
+    process.stderr.write(
+      only.length
+        ? `none of ${only.join(', ')} is an automated step of "${environment}"\n`
+        : `no automated steps for environment "${environment}"\n`
+    );
     process.exit(1);
   }
 
   console.log(`Automated verification — ${environment}`);
-  console.log(`  ${steps.length} steps, from docs/verification-matrix.json`);
+  console.log(
+    `  ${steps.length}${only.length ? ` of ${all.length}` : ''} steps, from docs/verification-matrix.json`
+  );
   console.log('');
 
   const started = new Date().toISOString();
@@ -84,6 +97,7 @@ async function main() {
     const report = {
       schema: 'snipcite-test-results/1',
       environment,
+      partial: steps.length !== all.length,
       startedAt: started,
       finishedAt: new Date().toISOString(),
       host: await describeHost(),

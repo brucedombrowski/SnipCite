@@ -15,11 +15,30 @@
     "note": "Requirements derived from the behaviour the tool promises in README.md, docs/DESIGN.md, docs/MANIFEST-SCHEMA.md, and the non-negotiables in CLAUDE.md. Verification steps are held separately in docs/verification-matrix.json, because this schema does not admit additional properties on a requirement."
   },
   "standards": [
-    { "id": "SNIPCITE-DESIGN", "name": "SnipCite design documentation", "url": "https://github.com/brucedombrowski/SnipCite/blob/main/docs/DESIGN.md" },
-    { "id": "RFC-4180", "name": "Common Format and MIME Type for Comma-Separated Values (CSV) Files", "url": "https://www.rfc-editor.org/rfc/rfc4180" },
-    { "id": "WCAG-2.1", "name": "Web Content Accessibility Guidelines 2.1, Level AA", "url": "https://www.w3.org/TR/WCAG21/" },
-    { "id": "MLA-9", "name": "MLA Handbook, 9th edition" },
-    { "id": "CHROME-MV3", "name": "Chrome Extensions Manifest V3", "url": "https://developer.chrome.com/docs/extensions/mv3/intro/" }
+    {
+      "id": "SNIPCITE-DESIGN",
+      "name": "SnipCite design documentation",
+      "url": "https://github.com/brucedombrowski/SnipCite/blob/main/docs/DESIGN.md"
+    },
+    {
+      "id": "RFC-4180",
+      "name": "Common Format and MIME Type for Comma-Separated Values (CSV) Files",
+      "url": "https://www.rfc-editor.org/rfc/rfc4180"
+    },
+    {
+      "id": "WCAG-2.1",
+      "name": "Web Content Accessibility Guidelines 2.1, Level AA",
+      "url": "https://www.w3.org/TR/WCAG21/"
+    },
+    {
+      "id": "MLA-9",
+      "name": "MLA Handbook, 9th edition"
+    },
+    {
+      "id": "CHROME-MV3",
+      "name": "Chrome Extensions Manifest V3",
+      "url": "https://developer.chrome.com/docs/extensions/mv3/intro/"
+    }
   ],
   "requirements": [
     {
@@ -401,26 +420,36 @@
       "standard": "SNIPCITE-DESIGN",
       "trace": "tools/build-release.mjs, verifyArchive",
       "verification": "Test"
+    },
+    {
+      "id": "SC-DEL-030",
+      "category": "Delivery",
+      "priority": "Mandatory",
+      "applicability": "organizational",
+      "description": "A development release shall include a test procedure that can be executed on the machine under test, that records the result of every step, that maps each result to the requirements the step verifies, and that exports a test report as its output.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "tools/build-test-procedure.mjs, docs/verification-matrix.json",
+      "verification": "Test"
     }
   ],
   "summary": {
-    "total": 38,
-    "mandatory": 36,
+    "total": 39,
+    "mandatory": 37,
     "recommended": 2,
     "optional": 0,
     "categories": [
       "Capture",
-      "Metadata",
+      "Delivery",
       "Integrity",
+      "Metadata",
       "Output",
-      "Verification tooling",
       "Security",
       "User interface",
-      "Delivery"
+      "Verification tooling"
     ],
     "applicability_breakdown": {
       "technical": 36,
-      "organizational": 2,
+      "organizational": 3,
       "informational": 0
     }
   }

@@ -280,18 +280,31 @@ const PROCEDURE_JS = String.raw`
     panel.append(fields);
 
     const row = el('div', 'result-row no-print');
-    const importButton = el('button');
-    importButton.type = 'button';
-    importButton.className = 'primary';
-    importButton.textContent = 'Load automated results…';
-    importButton.addEventListener('click', importResults);
+
+    const importLabel = el('label', 'small');
+    importLabel.htmlFor = 'import-results';
+    importLabel.textContent = 'Load automated results:';
+
+    const importInput = el('input');
+    importInput.type = 'file';
+    importInput.id = 'import-results';
+    importInput.accept = '.json,application/json';
+    importInput.addEventListener('change', async () => {
+      const file = importInput.files && importInput.files[0];
+      if (!file) return;
+      try {
+        applyResults(JSON.parse(await file.text()));
+      } catch (err) {
+        alert('That file could not be read as automated results.\n\n' + err.message);
+      }
+    });
 
     const status = el('span', 'small muted');
     status.textContent = state.imported
       ? 'Loaded ' + state.imported.count + ' automated results from ' + state.imported.finishedAt
-      : 'No automated results loaded. Run tools/run-suite.mjs on this machine first.';
+      : 'None loaded. Run tools/run-suite.mjs on this machine first.';
 
-    row.append(importButton, status);
+    row.append(importLabel, importInput, status);
     panel.append(row);
     section.append(panel);
     return section;
@@ -523,23 +536,6 @@ const PROCEDURE_JS = String.raw`
   }
 
   /* ------------------------------------------------------------ importing and exporting */
-
-  function importResults() {
-    const input = el('input');
-    input.type = 'file';
-    input.accept = '.json,application/json';
-    input.addEventListener('change', async () => {
-      const file = input.files && input.files[0];
-      if (!file) return;
-      try {
-        const report = JSON.parse(await file.text());
-        applyResults(report);
-      } catch (err) {
-        alert('That file could not be read as automated results.\n\n' + err.message);
-      }
-    });
-    input.click();
-  }
 
   function applyResults(report) {
     if (report.schema !== 'snipcite-test-results/1') {
