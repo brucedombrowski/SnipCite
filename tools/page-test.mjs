@@ -63,7 +63,9 @@ async function main() {
   try {
     await metadataTests(browser, origin, snipSource);
     await regionTests(browser, origin, snipSource);
+    await inlineMarkupTests(browser, origin, snipSource);
     await stabilityTests(browser, origin, snipSource);
+    await constitutionTests(browser, origin, snipSource);
   } finally {
     await browser.close();
     server.close();
@@ -157,6 +159,131 @@ async function regionTests(browser, origin, snipSource) {
  * entirely about how much geometry each one depends on. These assertions pin that down, because
  * the documented claim is only worth making if it is true of the code.
  */
+/**
+ * Extraction checked against a transcription nobody wrote for its benefit.
+ *
+ * Every other fixture here is a page written to test one thing, so each is as clean as the thing
+ * it tests. These are real government pages — Drupal markup, tag managers, anchors nested inside
+ * paragraphs, eighteenth-century spelling — and `fixtures/reference/us-constitution.json` is an
+ * independent transcription of exactly these bytes, produced by a different tool in a different
+ * repository.
+ *
+ * So the question stops being "does the extractor agree with itself" and becomes "does it agree
+ * with someone else's transcription, character for character". That is the only kind of agreement
+ * worth much, and it is what the whole corpus claim rests on: text captured from a page has to be
+ * what the page says, not approximately what it says.
+ */
+async function constitutionTests(browser, origin, snipSource) {
+  console.log('');
+  console.log('extraction against an independent transcription');
+
+  const catalog = JSON.parse(
+    await readFile(join(ROOT, 'fixtures/reference/us-constitution.json'), 'utf8')
+  );
+  const amendment = (n) => catalog.amendments.find((a) => a.number === n).text;
+  const section = (article, number) =>
+    catalog.articles.find((a) => a.number === article).sections.find((x) => x.number === number).text;
+
+  /* --- what a real government page offers, and what it does not --- */
+
+  const bor = await capture(browser, `${origin}/nara/bill-of-rights.html`, snipSource, 'viewport');
+  is('nara: title from JSON-LD', bor.page.pageTitle, 'The Bill of Rights: A Transcription');
+  is('nara: provenance names the tier', bor.page.provenance.pageTitle, 'jsonld');
+  is('nara: site name from OpenGraph', bor.page.siteName, 'National Archives');
+  is('nara: the canonical URL is the real one', bor.page.canonicalUrl,
+    'https://www.archives.gov/founding-docs/bill-of-rights-transcript');
+
+  // The page states no author, so none is reported. This is the rule that matters most, now
+  // exercised against a page nobody wrote for this test.
+  is('nara: no author is invented for a page that names none', bor.page.authors.length, 0);
+  is('nara: and that absence is recorded', bor.page.provenance.authors, 'none');
+
+  // It does state dates, so they are reported. Note what they mean: the transcript page was
+  // published in 2015 and revised in 2025. The document it transcribes is from 1791. A citation
+  // tool reports what the page says about itself and leaves that distinction to the person.
+  is('nara: the page publication date is read, not the document date', bor.page.publishedDate,
+    '2015-11-04T10:56:14-05:00');
+  is('nara: and the revision date too', bor.page.modifiedDate, '2025-08-07T08:58:32-04:00');
+
+  /* --- the text has to match the transcription exactly --- */
+
+  const firstAmendment = await captureQuote(browser, `${origin}/nara/bill-of-rights.html`,
+    snipSource, 'h3 + p');
+  is('quote: Amendment I matches the transcription character for character',
+    firstAmendment.trim(), amendment('I'));
+
+  const secondAmendment = await captureAroundHeading(browser, `${origin}/nara/bill-of-rights.html`,
+    snipSource, 'Amendment II');
+  ok('region: a box around Amendment II captures it in full', secondAmendment.includes(amendment('II')));
+  ok('region: and does not reach its neighbours', !secondAmendment.includes(amendment('III')));
+
+  /* --- the Preamble is one sentence interrupted by inline markup --- */
+
+  // `<p><span class="larger"><strong>We the People</strong> of the United States, …</span></p>`.
+  // Before text nodes were concatenated rather than joined, this came back as three lines.
+  const preamble = await captureQuote(browser, `${origin}/nara/articles.html`, snipSource,
+    'p:has(> span.larger)');
+  is('quote: the Preamble survives the <strong> that interrupts it', preamble.trim(), catalog.preamble);
+  ok('quote: including its original spelling', preamble.includes('common defence'));
+
+  const sectionOne = await captureAroundHeading(browser, `${origin}/nara/articles.html`,
+    snipSource, 'Section. 1.');
+  ok('region: Article I Section 1 matches the transcription', sectionOne.includes(section('I', '1')));
+
+  const articles = await capture(browser, `${origin}/nara/articles.html`, snipSource, 'viewport');
+  is('articles: title from JSON-LD', articles.page.pageTitle,
+    'The Constitution of the United States: A Transcription');
+
+  /* --- the third transcript, whose amendments are split into sections --- */
+
+  const later = await capture(browser, `${origin}/nara/amendments-11-27.html`, snipSource, 'viewport');
+  is('amendments 11-27: title from JSON-LD', later.page.pageTitle, 'The Constitution: Amendments 11-27');
+  is('amendments 11-27: no author invented', later.page.authors.length, 0);
+
+  // This transcript puts a ratification line in italics between a heading and its text, and the
+  // transcription treats the explanatory "Note:" paragraph as part of the amendment. A region
+  // drawn over both prose paragraphs — the way a person would — should reproduce it.
+  //
+  // One genuine difference shows up here, and it is worth stating rather than hiding: the two
+  // tools disagree about paragraph joining. The transcription runs paragraphs together with a
+  // space; SnipCite separates blocks with a blank line, because a corpus reader needs to see where
+  // one paragraph ended. Both are defensible, so the comparison normalizes that and only that.
+  const eleventh = await captureProseAfter(browser, `${origin}/nara/amendments-11-27.html`,
+    snipSource, 'AMENDMENT XI');
+  is('region: Amendment XI matches the transcription word for word',
+    eleventh.replace(/\n+/g, ' ').trim(), amendment('XI'));
+}
+
+async function inlineMarkupTests(browser, origin, snipSource) {
+  console.log('');
+  console.log('text extraction through inline markup');
+
+  const whole = { x: 0, y: 0, width: 1200, height: 900 };
+  const text = await captureRect(browser, `${origin}/inline.html`, snipSource, whole);
+  const paragraphs = text.split('\n\n');
+
+  // Almost all real prose carries a link or an emphasis somewhere. Joining text nodes rather than
+  // concatenating them broke every sentence containing one, and no synthetic fixture had any.
+  is('inline: emphasis does not break a sentence', paragraphs[0],
+    'Congress shall make no law respecting an establishment of religion, or prohibiting the free exercise thereof.');
+  is('inline: emphasis with no surrounding spaces does not gain any', paragraphs[1],
+    'The word understood has no spaces around its emphasis.');
+  is('inline: a link reads as part of its sentence', paragraphs[2],
+    'See the linked clause for details.');
+
+  is('inline: a <br> becomes a line break, not a missing space', paragraphs[3],
+    'First line.\nSecond line.\nThird line.');
+
+  ok('inline: aria-hidden content is excluded', !text.includes('Decorative text.'));
+  ok('inline: but its siblings are kept', paragraphs[4] === 'Visible text. More visible text.');
+
+  ok('inline: script contents are never captured', !text.includes('must not be captured'));
+  is('inline: and the text around a script survives', paragraphs[5], 'Before script. After script.');
+
+  is('inline: paragraphs are separated by a blank line', paragraphs[6], 'A plain final paragraph.');
+  ok('inline: every paragraph accounted for', paragraphs.length === 7);
+}
+
 async function stabilityTests(browser, origin, snipSource) {
   console.log('');
   console.log('what changes a capture and what does not');
@@ -222,6 +349,39 @@ async function capture(browser, url, snipSource, mode) {
 }
 
 /**
+ * A region capture of the box around a heading and the paragraph following it, measured from the
+ * page itself. Drawing it by coordinates would be guessing where the text happens to land.
+ */
+async function captureAroundHeading(browser, url, snipSource, headingText) {
+  // Tall enough that the whole section is on screen; a region only sees what is rendered.
+  await browser.setViewport({ width: 1200, height: 4000 });
+  await browser.navigate(url);
+
+  // Measured from the page rather than guessed at in coordinates, so the test stays about
+  // extraction rather than about where text happens to land.
+  const rect = await browser.evaluate(`(() => {
+    const heading = [...document.querySelectorAll('h2, h3, h4')]
+      .find((h) => h.textContent.trim().replace(/\\s+/g, ' ') === ${JSON.stringify(headingText)});
+    if (!heading) return null;
+    const paragraph = heading.nextElementSibling;
+    if (!paragraph) return null;
+    const a = heading.getBoundingClientRect();
+    const b = paragraph.getBoundingClientRect();
+    return {
+      x: Math.min(a.left, b.left),
+      y: a.top,
+      width: Math.max(a.width, b.width),
+      height: b.bottom - a.top,
+    };
+  })()`);
+
+  const text = rect ? await extractRect(browser, snipSource, rect) : '';
+  await browser.clearViewport();
+  if (!rect) throw new Error(`no heading "${headingText}" with a following element in ${url}`);
+  return text;
+}
+
+/**
  * A viewport capture under a given scroll position and window size.
  */
 async function captureViewport(browser, url, snipSource, { scrollX = 0, scrollY = 0, width = 1200, height = 900 } = {}) {
@@ -260,6 +420,52 @@ async function captureQuote(browser, url, snipSource, selector, { scrollY = 0, w
  */
 async function captureRect(browser, url, snipSource, rect) {
   await browser.navigate(url);
+  return extractRect(browser, snipSource, rect);
+}
+
+/**
+ * A region over the prose paragraphs that follow a heading, up to the next heading.
+ *
+ * Italic ratification lines are left out, which is what someone dragging a box around "the
+ * amendment" would do — they are page furniture rather than the text of the law.
+ */
+async function captureProseAfter(browser, url, snipSource, headingText) {
+  await browser.setViewport({ width: 1200, height: 4000 });
+  await browser.navigate(url);
+
+  const rect = await browser.evaluate(`(() => {
+    const heading = [...document.querySelectorAll('h2, h3, h4')]
+      .find((h) => h.textContent.trim().replace(/\\s+/g, ' ') === ${JSON.stringify(headingText)});
+    if (!heading) return null;
+
+    const paragraphs = [];
+    for (let node = heading.nextElementSibling; node; node = node.nextElementSibling) {
+      if (/^H[1-6]$/.test(node.tagName)) break;
+      if (node.tagName !== 'P') continue;
+      if (node.classList.contains('smaller')) continue; // the italic ratification line
+      paragraphs.push(node);
+    }
+    if (!paragraphs.length) return null;
+
+    const boxes = paragraphs.map((p) => p.getBoundingClientRect());
+    const left = Math.min(...boxes.map((b) => b.left));
+    const top = Math.min(...boxes.map((b) => b.top));
+    return {
+      x: left,
+      y: top,
+      width: Math.max(...boxes.map((b) => b.right)) - left,
+      height: Math.max(...boxes.map((b) => b.bottom)) - top,
+    };
+  })()`);
+
+  const text = rect ? await extractRect(browser, snipSource, rect) : '';
+  await browser.clearViewport();
+  if (!rect) throw new Error(`no prose paragraphs after "${headingText}" in ${url}`);
+  return text;
+}
+
+/** Run the content script's text extractor over a rect on whatever page is already loaded. */
+function extractRect(browser, snipSource, rect) {
   return browser.evaluate(`(async () => {
     let listener = null;
     window.chrome = { runtime: { onMessage: { addListener: (fn) => { listener = fn; } } } };

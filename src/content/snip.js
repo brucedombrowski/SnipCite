@@ -611,37 +611,61 @@
    * the first line of a paragraph and receiving half a sentence would be worse than receiving one
    * sentence more than was asked for, and a corpus of truncated sentences is a corpus of
    * misquotations.
+   *
+   * Text is accumulated per block element and concatenated, never joined. Almost all real prose
+   * carries inline markup — a link, an emphasis, an anchor — and each of those splits a sentence
+   * into several text nodes. Joining them with a separator turns "an <em>establishment</em> of
+   * religion" into three lines; concatenating the nodes with their own whitespace intact leaves
+   * the sentence as the page wrote it, and handles "un<em>der</em>stood" at the same time.
    */
   function textInRect(rect) {
-    const walker = document.createTreeWalker(document.body || document.documentElement, NodeFilter.SHOW_TEXT, {
+    const root = document.body || document.documentElement;
+
+    // Elements are visited as well as text, for two reasons: a <br> is a line break with no text
+    // node to carry it, and rejecting an unwanted element skips its whole subtree rather than
+    // testing every descendant one at a time.
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT, {
       acceptNode(node) {
-        if (!node.nodeValue || !node.nodeValue.trim()) return NodeFilter.FILTER_REJECT;
-        const parent = node.parentElement;
-        if (!parent) return NodeFilter.FILTER_REJECT;
-        if (IGNORED_TAGS.has(parent.tagName)) return NodeFilter.FILTER_REJECT;
-        if (parent.closest('[aria-hidden="true"]')) return NodeFilter.FILTER_REJECT;
-        return NodeFilter.FILTER_ACCEPT;
+        if (node.nodeType === Node.ELEMENT_NODE) {
+          if (IGNORED_TAGS.has(node.tagName)) return NodeFilter.FILTER_REJECT;
+          if (node.getAttribute('aria-hidden') === 'true') return NodeFilter.FILTER_REJECT;
+          return node.tagName === 'BR' ? NodeFilter.FILTER_ACCEPT : NodeFilter.FILTER_SKIP;
+        }
+        return node.nodeValue && node.nodeValue.trim()
+          ? NodeFilter.FILTER_ACCEPT
+          : NodeFilter.FILTER_REJECT;
       },
     });
 
-    const pieces = [];
-    let lastBlock = null;
+    const blocks = [];
+    let currentBlock = null;
+    let buffer = '';
+
+    const flush = () => {
+      // Collapse horizontal whitespace but keep the newlines a <br> introduced.
+      const text = buffer.replace(/[^\S\n]+/g, ' ').replace(/ *\n */g, '\n').trim();
+      if (text) blocks.push(text);
+      buffer = '';
+    };
 
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === Node.ELEMENT_NODE) {
+        if (buffer) buffer += '\n'; // a <br> between text already gathered
+        continue;
+      }
       if (!intersectsRect(node, rect)) continue;
 
       const block = blockAncestor(node.parentElement);
-      if (lastBlock && block !== lastBlock) pieces.push('');
-      lastBlock = block;
-
-      pieces.push(node.nodeValue.replace(/\s+/g, ' ').trim());
+      if (block !== currentBlock) {
+        flush();
+        currentBlock = block;
+      }
+      buffer += node.nodeValue.replace(/\s+/g, ' ');
     }
+    flush();
 
-    // Collapse the runs of blank separators that nested blocks produce.
-    return pieces
-      .join('\n')
-      .replace(/\n{3,}/g, '\n\n')
-      .trim();
+    // A blank line between blocks, which is what a paragraph break means in plain text.
+    return blocks.join('\n\n');
   }
 
   const IGNORED_TAGS = new Set([
