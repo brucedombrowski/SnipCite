@@ -19,6 +19,10 @@ echo "== run the content script against real pages =="
 node tools/page-test.mjs
 
 echo
+echo "== run the side panel and options page for real =="
+node tools/ui-test.mjs
+
+echo
 echo "== confirm the fixture is reproducible =="
 node tools/make-fixture.mjs >/dev/null
 if ! git diff --quiet -- fixtures/sample-bundle; then

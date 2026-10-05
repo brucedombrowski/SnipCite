@@ -184,20 +184,37 @@ export async function exportZip(collection) {
 }
 
 /**
+ * How long to wait for one file to finish downloading before giving up on it.
+ *
+ * Generous — this is a local write, not a network fetch — but finite. A download that is paused,
+ * or one whose terminal state notification never arrives, would otherwise leave the flush promise
+ * pending forever, and with it the disabled "Write to disk" button and no way for the user to
+ * retry. A stuck UI with no explanation is worse than a clear failure.
+ */
+const DOWNLOAD_TIMEOUT_MS = 60_000;
+
+/**
  * Hand a Blob to Chrome's download manager.
  *
- * The object URL is revoked once the download settles rather than on a timer, because a large
- * ZIP can still be writing when a timer would have pulled its source out from under it.
+ * The object URL is revoked once the download settles rather than on a fixed timer, because a
+ * large ZIP can still be writing when a timer would have pulled its source out from under it.
  */
 function download(filename, blob, { saveAs = false } = {}) {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(blob);
+    let timer = null;
+
+    const cleanUp = (listener) => {
+      clearTimeout(timer);
+      if (listener) chrome.downloads.onChanged.removeListener(listener);
+      URL.revokeObjectURL(url);
+    };
 
     chrome.downloads.download(
       { url, filename, saveAs, conflictAction: 'overwrite' },
       (downloadId) => {
         if (chrome.runtime.lastError || downloadId == null) {
-          URL.revokeObjectURL(url);
+          cleanUp();
           reject(new Error(chrome.runtime.lastError?.message || 'the download was refused'));
           return;
         }
@@ -205,13 +222,21 @@ function download(filename, blob, { saveAs = false } = {}) {
         const onChanged = (delta) => {
           if (delta.id !== downloadId || !delta.state) return;
           if (delta.state.current === 'in_progress') return;
-          chrome.downloads.onChanged.removeListener(onChanged);
-          URL.revokeObjectURL(url);
+          cleanUp(onChanged);
           if (delta.state.current === 'complete') resolve(downloadId);
           else reject(new Error(`the download of ${filename} was interrupted`));
         };
 
         chrome.downloads.onChanged.addListener(onChanged);
+
+        timer = setTimeout(() => {
+          cleanUp(onChanged);
+          reject(
+            new Error(
+              `${filename} did not finish downloading. Check Chrome's download list — it may be paused or blocked.`
+            )
+          );
+        }, DOWNLOAD_TIMEOUT_MS);
       }
     );
   });

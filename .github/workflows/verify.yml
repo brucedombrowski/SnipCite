@@ -34,6 +34,11 @@ jobs:
         # supplies the WebSocket. Skips cleanly, exit 0, if no Chrome is present.
         run: node tools/page-test.mjs
 
+      - name: Run the side panel and options page for real
+        # Chrome 137+ ignores --load-extension, so the pages are served over localhost with a
+        # chrome stub instead. The real module graph runs against a real IndexedDB.
+        run: node tools/ui-test.mjs
+
       - name: Confirm the fixture is reproducible
         # Regenerating must be a no-op. A diff here means the format shifted without the
         # fixture being updated to match, which is the one thing CI must never let through.

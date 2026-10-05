@@ -114,3 +114,41 @@ works if keys are stable and never renumbered.
 Two reasons. It loads unpacked exactly as committed, so there is no gap between what is in the
 repo and what runs. And it works airgapped — which matters given where this is likely to be
 used.
+
+---
+
+## 2026-10-05 — Testing the extension without being able to install it
+
+### Chrome will not load an unpacked extension from the command line any more
+
+`--load-extension` is ignored by Chrome 137 and later, headless or headful, with or without
+`--disable-extensions-except` or `--enable-unsafe-extension-debugging`. Verified against Chrome
+154: the extension never appears as a target and its `chrome-extension://` URLs resolve to
+`chrome-error://chromewebdata/`. Loading unpacked now requires a human toggling Developer mode in
+the browser, which is exactly what it was tightened to require.
+
+So an install-based automated test is not available on any current Chrome, and a test that
+silently skips would give false assurance.
+
+### What is done instead
+
+`tools/ui-test.mjs` serves `src/` over localhost and injects a `chrome` stub ahead of the page's
+own scripts, then opens the real `sidepanel/panel.html` and `options/options.html`. The real
+module graph imports and runs, against a real IndexedDB, in a real browser.
+
+This turns out to cover more rather than less. Because the stub puts the test inside the page, it
+can seed records *through the extension's own `buildRecord` and `addSnip`* and then assert what
+the UI does with them — missing-author badges, pending markers, rendered citations, a quotation
+with no thumbnail. An install-based test could only have watched from outside.
+
+What it cannot reach is capture itself: `activeTab` is granted only by a real keyboard shortcut,
+toolbar click, or context-menu click, and the folder picker needs a real gesture. Those stay as
+the manual steps in the README, and they are the only ones.
+
+### A bug the screenshots found
+
+Photographing the panel in both themes showed "Write to disk" permanently disabled. The cause was
+real: `flushCollection` awaits each download's terminal state, and a download that is paused — or
+whose notification never arrives — left the promise pending forever, taking the button with it.
+A stuck control with no explanation is worse than a clear failure, so each file now has a finite
+timeout that reports what to check.

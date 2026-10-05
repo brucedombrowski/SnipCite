@@ -28,9 +28,11 @@ const CHROME_CANDIDATES = [
 
 /**
  * Launch headless Chrome and attach to a page target.
- * @returns {Promise<{evaluate: Function, navigate: Function, close: Function}>}
+ *
+ * @param {{args?: string[]}} [options] extra command-line flags, e.g. --load-extension
+ * @returns {Promise<{evaluate, navigate, targets, attach, close}>}
  */
-export async function launch() {
+export async function launch(options = {}) {
   const binary = await findChrome();
   if (!binary) {
     throw new Error(
@@ -51,6 +53,7 @@ export async function launch() {
       '--disable-background-networking',
       '--disable-sync',
       '--window-size=1280,800',
+      ...(options.args || []),
       'about:blank',
     ],
     { stdio: ['ignore', 'ignore', 'pipe'] }
@@ -87,7 +90,74 @@ export async function launch() {
   await send('Page.enable');
   await send('Runtime.enable');
 
+  // Uncaught exceptions are collected rather than merely counted: "the panel is blank" is a
+  // symptom whose cause is almost always one module-level throw that nothing else surfaces.
+  const exceptions = [];
+  browser.on('Runtime.exceptionThrown', sessionId, (params) => {
+    const detail = params.exceptionDetails;
+    exceptions.push(detail.exception?.description || detail.text || 'unknown exception');
+  });
+
   return {
+    exceptions,
+
+    /**
+     * Run a script in every document before any of its own scripts.
+     *
+     * The only way to install a stub that a page's module scripts will see — by the time
+     * `evaluate` could run, the modules have already imported and executed.
+     */
+    async prelude(source) {
+      await send('Page.addScriptToEvaluateOnNewDocument', { source });
+    },
+
+    /**
+     * Every target Chrome knows about: tabs, extension pages, service workers.
+     *
+     * An MV3 service worker only appears here once something has woken it, which is why the
+     * extension test opens a page that messages it first.
+     */
+    async targets() {
+      const { targetInfos } = await browser.send('Target.getTargets');
+      return targetInfos;
+    },
+
+    /**
+     * Attach to another target and return an evaluator for it, along with anything it throws.
+     *
+     * Uncaught exceptions are collected rather than merely counted, because "the side panel is
+     * blank" is a symptom whose cause is almost always one module-level throw that nothing
+     * surfaces.
+     */
+    async attach(targetId) {
+      const attached = await browser.send('Target.attachToTarget', { targetId, flatten: true });
+      const session = attached.sessionId;
+      const exceptions = [];
+
+      browser.on('Runtime.exceptionThrown', session, (params) => {
+        const detail = params.exceptionDetails;
+        exceptions.push(detail.exception?.description || detail.text || 'unknown exception');
+      });
+
+      await browser.send('Runtime.enable', {}, session);
+
+      return {
+        exceptions,
+        async evaluate(expression) {
+          const result = await browser.send(
+            'Runtime.evaluate',
+            { expression, awaitPromise: true, returnByValue: true },
+            session
+          );
+          if (result.exceptionDetails) {
+            const detail = result.exceptionDetails;
+            throw new Error(detail.exception?.description || detail.text || 'unknown error');
+          }
+          return result.result.value;
+        },
+      };
+    },
+
     /**
      * Navigate and wait for the load event.
      */
@@ -118,6 +188,21 @@ export async function launch() {
       return result.result.value;
     },
 
+    /**
+     * A PNG of the page, base64 encoded.
+     *
+     * The viewport is overridden first so a side panel can be photographed at the width it is
+     * actually used at rather than at the window's.
+     */
+    async screenshot({ width = 1280, height = 800 } = {}) {
+      await send('Emulation.setDeviceMetricsOverride', {
+        width, height, deviceScaleFactor: 2, mobile: false,
+      });
+      const { data } = await send('Page.captureScreenshot', { format: 'png' });
+      await send('Emulation.clearDeviceMetricsOverride');
+      return data;
+    },
+
     async close() {
       browser.close();
       child.kill();
@@ -131,6 +216,7 @@ function connect(url) {
     const socket = new WebSocket(url);
     const pending = new Map();
     const waiters = new Map();
+    const listeners = new Map();
     let nextId = 1;
 
     socket.addEventListener('open', () =>
@@ -147,6 +233,12 @@ function connect(url) {
             const key = `${event}:${sessionId || ''}`;
             waiters.set(key, ok);
           });
+        },
+        /** Subscribe for the life of the connection, unlike once(). */
+        on(event, sessionId, handler) {
+          const key = `${event}:${sessionId || ''}`;
+          if (!listeners.has(key)) listeners.set(key, []);
+          listeners.get(key).push(handler);
         },
         close() {
           socket.close();
@@ -172,6 +264,7 @@ function connect(url) {
         waiters.get(key)();
         waiters.delete(key);
       }
+      for (const handler of listeners.get(key) || []) handler(message.params);
     });
   });
 }
