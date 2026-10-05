@@ -6,6 +6,9 @@
  * tries to load it — and by then the failure shows up as a blank panel or a silent listener. These
  * checks cost nothing and run in CI.
  *
+ *   0a. No tool declares a const or let below a top-level `await main()`. Top-level await runs
+ *       the call before the rest of the module body, so such a declaration is still in its
+ *       temporal dead zone when the call needs it. This has cost real time three times.
  *   0. Every script parses. Cheap, and it catches the class of mistake a careless edit makes —
  *      a duplicated declaration, an unbalanced brace — which otherwise surfaces only when the
  *      one test that happens to import that module runs.
@@ -66,6 +69,7 @@ async function main() {
   const scripts = files.filter((f) => f.endsWith('.js'));
 
   await checkSyntax(scripts);
+  await checkEntryPointOrder();
   await checkManifestPaths(manifest);
   await checkImports(scripts);
   await checkPurity();
@@ -99,6 +103,35 @@ async function checkSyntax(scripts) {
     })
   );
   problems.push(...results.filter(Boolean));
+}
+
+/**
+ * Catch an entry point called above the declarations it depends on.
+ *
+ * Function declarations hoist and are fine; `const` and `let` do not. The failure mode is nasty:
+ * the module throws a ReferenceError naming a constant that is plainly right there in the file,
+ * and only under top-level await.
+ */
+async function checkEntryPointOrder() {
+  const tools = (await readdir(join(ROOT, 'tools')))
+    .filter((name) => name.endsWith('.mjs'))
+    .map((name) => join(ROOT, 'tools', name));
+
+  for (const file of tools) {
+    const lines = (await readFile(file, 'utf8')).split('\n');
+    const callAt = lines.findIndex((line) => /^await\s+[A-Za-z_$][\w$]*\(\);/.test(line));
+    if (callAt === -1) continue;
+
+    for (let i = callAt + 1; i < lines.length; i += 1) {
+      if (/^(const|let)\s/.test(lines[i])) {
+        problems.push(
+          `${rel(file)} declares on line ${i + 1} below the top-level call on line ${callAt + 1}; ` +
+          'move the call to the bottom of the module'
+        );
+        break;
+      }
+    }
+  }
 }
 
 async function checkManifestPaths(manifest) {

@@ -19,7 +19,8 @@
  *                        confirm after scanning that nothing was altered in transit.
  *
  * The archive is built with the project's own src/lib/zip.js — the same writer the extension uses
- * to export a collection.
+ * to export a collection. The test procedure is generated into it, since a development release has
+ * to carry the procedure its acceptance will be judged against.
  *
  * Usage:
  *   node tools/build-release.mjs [--verify] [--out dist]
@@ -77,6 +78,10 @@ async function main() {
     files.push({ path, data, sha256: createHash('sha256').update(data).digest('hex') });
   }
 
+  // The test procedure is generated rather than committed: it is a rendering of
+  // docs/verification-matrix.json, and a stale copy in the repository would be worse than none.
+  files.push(await buildTestProcedure());
+
   const manifest = renderManifest({ name, version, commit, commitDate, files });
   const install = renderInstall({ name, version, commit, commitDate });
 
@@ -84,7 +89,7 @@ async function main() {
     { path: `${name}/INSTALL.txt`, data: install },
     { path: `${name}/MANIFEST.txt`, data: manifest },
     ...files.map((f) => ({ path: `${name}/${f.path}`, data: f.data })),
-  ];
+  ].sort((a, b) => a.path.localeCompare(b.path));
 
   await mkdir(outDir, { recursive: true });
   const archivePath = join(outDir, `${name}.zip`);
@@ -101,6 +106,32 @@ async function main() {
   console.log(`  sha256 ${digest}`);
 
   if (verify) await verifyArchive(archivePath, name);
+}
+
+/**
+ * Render the test procedure into the archive.
+ *
+ * Built here rather than committed, so the procedure in a delivery always matches the matrix at
+ * the delivered commit. A tester opens it on the machine under test, loads the results produced
+ * there, and exports a report mapping every result to a requirement.
+ */
+async function buildTestProcedure() {
+  const dir = await mkdtemp(join(tmpdir(), 'snipcite-procedure-'));
+  try {
+    await execFileAsync(
+      process.execPath,
+      [join(ROOT, 'tools/build-test-procedure.mjs'), '--out', dir],
+      { cwd: ROOT }
+    );
+    const data = new Uint8Array(await readFile(join(dir, 'test-procedure.html')));
+    return {
+      path: 'test-procedure.html',
+      data,
+      sha256: createHash('sha256').update(data).digest('hex'),
+    };
+  } finally {
+    await rm(dir, { recursive: true, force: true });
+  }
 }
 
 /**
@@ -205,6 +236,8 @@ WHAT IS IN HERE
   src/          the extension itself. This is what Chrome loads.
   tools/        verification tools. Plain Node, no dependencies.
   tests/        the test suite.
+  test-procedure.html
+                the controlled test procedure. Open it in a browser.
   fixtures/     test data, including a sample bundle and three National
                 Archives transcripts used to check text extraction.
   docs/         design, record schema, citation rules, the LLM workflow,
@@ -234,6 +267,28 @@ CAPTURING
   Ctrl/Cmd + Shift + U    capture selected text as a quotation
 
 The same three are on the page's right-click menu.
+
+
+TEST PROCEDURE
+-------------------------------------------------
+
+  test-procedure.html
+
+Open it in Chrome on the machine under test. It lists every requirement,
+every test step, and which steps verify which requirements, for two
+campaigns: a development computer and a production-like computer.
+
+Run the automated steps first, on this machine:
+
+  node tools/run-suite.mjs --environment production-like --out results.json
+
+Load that file into the procedure with "Load automated results", work
+through the manual steps, then "Export report". The exported file is the
+test report, with every result mapped to the requirement it verifies.
+
+The same steps in plain text are in docs/MANUAL-TESTS.md. Requirements are
+in docs/requirements.json and the cross-reference matrix in
+docs/verification-matrix.json.
 
 
 VERIFYING A BUNDLE

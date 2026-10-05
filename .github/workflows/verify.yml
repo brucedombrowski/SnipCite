@@ -20,34 +20,15 @@ jobs:
           # does not have. On 20 they skipped silently and the job passed without running them.
           node-version: '22'
 
-      - name: Unit tests
-        # The pure modules, which the fixture bundle only exercises incidentally.
-        run: node --test tests/*.test.mjs
+      - name: Development test campaign
+        # The steps and their mapping to requirements live in docs/verification-matrix.json, so
+        # what CI runs and what a tester runs cannot drift apart.
+        run: node tools/run-suite.mjs --environment development --out dist/test-results.json
 
-      - name: Lint the extension
-        # No build step means a moved file or an undeclared permission would otherwise surface
-        # as a blank panel in Chrome rather than as a failure here.
-        run: node tools/lint-extension.mjs
-
-      - name: Verify the committed fixture bundle
-        run: node tools/verify-bundle.mjs fixtures/sample-bundle
-
-      - name: Prove the verifier catches tampering
-        run: node tools/selftest.mjs
-
-      - name: Run the content script against real pages
-        # Drives headless Chrome over the DevTools Protocol with no dependencies -- Node 22+
-        # supplies the WebSocket. Skips cleanly, exit 0, if no Chrome is present.
-        run: node tools/page-test.mjs
-
-      - name: Run the side panel and options page for real
-        # Chrome 137+ ignores --load-extension, so the pages are served over localhost with a
-        # chrome stub instead. The real module graph runs against a real IndexedDB.
-        run: node tools/ui-test.mjs
-
-      - name: Confirm the fixture is reproducible
-        # Regenerating must be a no-op. A diff here means the format shifted without the
-        # fixture being updated to match, which is the one thing CI must never let through.
-        run: |
-          node tools/make-fixture.mjs
-          git diff --exit-code -- fixtures/sample-bundle
+      - name: Keep the results as evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results
+          path: dist/test-results.json
+          if-no-files-found: warn

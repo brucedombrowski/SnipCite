@@ -1,0 +1,427 @@
+{
+  "catalog_info": {
+    "id": "SNIPCITE-REQ",
+    "title": "SnipCite Software Requirements",
+    "version": "0.1.0",
+    "date": "2026-10-05",
+    "status": "Draft"
+  },
+  "source_document": {
+    "id": "SNIPCITE-DESIGN",
+    "title": "SnipCite design documentation",
+    "issuing_authority": "Bruce Dombrowski",
+    "status": "Draft",
+    "url": "https://github.com/brucedombrowski/SnipCite",
+    "note": "Requirements derived from the behaviour the tool promises in README.md, docs/DESIGN.md, docs/MANIFEST-SCHEMA.md, and the non-negotiables in CLAUDE.md. Verification steps are held separately in docs/verification-matrix.json, because this schema does not admit additional properties on a requirement."
+  },
+  "standards": [
+    { "id": "SNIPCITE-DESIGN", "name": "SnipCite design documentation", "url": "https://github.com/brucedombrowski/SnipCite/blob/main/docs/DESIGN.md" },
+    { "id": "RFC-4180", "name": "Common Format and MIME Type for Comma-Separated Values (CSV) Files", "url": "https://www.rfc-editor.org/rfc/rfc4180" },
+    { "id": "WCAG-2.1", "name": "Web Content Accessibility Guidelines 2.1, Level AA", "url": "https://www.w3.org/TR/WCAG21/" },
+    { "id": "MLA-9", "name": "MLA Handbook, 9th edition" },
+    { "id": "CHROME-MV3", "name": "Chrome Extensions Manifest V3", "url": "https://developer.chrome.com/docs/extensions/mv3/intro/" }
+  ],
+  "requirements": [
+    {
+      "id": "SC-CAP-010",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The extension shall capture a user-selected rectangular region of the visible page as a PNG image cropped to the selection.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "README.md, Capture modes",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-CAP-020",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The extension shall capture the entire visible viewport as a PNG image.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "README.md, Capture modes",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-CAP-030",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The extension shall capture user-selected text as a quotation record carrying no image.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "README.md, Capture modes",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-CAP-040",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The crop scale shall be derived from the captured image and the viewport it came from, not from the reported device pixel ratio, so that a region snip reproduces the user's selection on displays of differing pixel density and under browser zoom.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/DESIGN.md, Measured scale, not assumed",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-CAP-050",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A region selection shall be cancellable by the Escape key, a right-click, or the window losing focus, and a cancelled selection shall produce no record.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "src/content/snip.js, dragRegion",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-CAP-060",
+      "category": "Capture",
+      "priority": "Recommended",
+      "applicability": "technical",
+      "description": "Page scrolling shall be suppressed while a region selection is in progress.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "src/content/snip.js, blockScroll",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-CAP-070",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Captures requested faster than the browser's screenshot rate limit shall be queued and completed, not discarded.",
+      "standard": "CHROME-MV3",
+      "trace": "src/background/capture.js, captureWithBackoff",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-CAP-080",
+      "category": "Capture",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "An attempt to capture a page the browser forbids shall report a single plain-language reason and shall not fail silently.",
+      "standard": "CHROME-MV3",
+      "trace": "src/background/service-worker.js, isRestricted",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-MET-010",
+      "category": "Metadata",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Bibliographic metadata shall be extracted in descending order of confidence: JSON-LD, Highwire citation tags, Dublin Core, OpenGraph, Twitter cards, then the document itself.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/MANIFEST-SCHEMA.md, provenance tiers",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-MET-020",
+      "category": "Metadata",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A metadata field that no extraction tier can supply shall be recorded as empty. No value shall be inferred, defaulted, or derived from any source other than the page itself.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "CLAUDE.md, non-negotiable 2",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-MET-030",
+      "category": "Metadata",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Each extracted metadata field shall record which tier supplied it, and a field no tier supplied shall record 'none'.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/MANIFEST-SCHEMA.md, provenance",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-MET-040",
+      "category": "Metadata",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Captured text shall be read from the rendered document, scoped to the selection, with no network request, and shall preserve the page's own wording across inline markup.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/DESIGN.md, Text comes from the DOM",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-MET-050",
+      "category": "Metadata",
+      "priority": "Recommended",
+      "applicability": "technical",
+      "description": "A capture overlapping a cross-origin frame shall record that the frame's text could not be read.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "src/content/snip.js, iframesIntersecting",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-INT-010",
+      "category": "Integrity",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The source digest shall be independent of the capture framing, the display scale, and the capture mode, so that two captures of the same text from the same page share it.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/DESIGN.md, Why there are three hashes",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-INT-020",
+      "category": "Integrity",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The content digest shall cover the captured image as well as the page facts, so that a substituted image is detectable.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/MANIFEST-SCHEMA.md, the four blocks",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-INT-030",
+      "category": "Integrity",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The record digest shall cover the entire record including user notes, and shall change when any part of it is edited, while the source and content digests remain unchanged.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/MANIFEST-SCHEMA.md, the four blocks",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-INT-040",
+      "category": "Integrity",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A collection shall carry a single digest computed over its records' digests in sequence order.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/MANIFEST-SCHEMA.md, bundleHash",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-INT-050",
+      "category": "Integrity",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Every digest shall be computed over a canonical serialization with sorted keys, normalized line endings, and Unicode NFC normalization, so that the same content yields the same digest on any platform.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/MANIFEST-SCHEMA.md, Canonical JSON",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-INT-060",
+      "category": "Integrity",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The text digest recorded for a snip shall equal the digest of the text file written beside it.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "src/lib/bundle.js, textFileContents",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-OUT-010",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A collection shall be written as a self-contained folder holding a descriptor, a JSON manifest, a CSV manifest, two corpus files, and per-snip image, text, and sidecar files.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "README.md, What you get",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-OUT-020",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Every derived file in a collection shall regenerate byte for byte from the JSON manifest alone.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "src/lib/bundle.js",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-OUT-030",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Citation keys shall run from S0001 without gaps, shall never be reused or renumbered, and only the most recently captured snip shall be removable.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/DESIGN.md, Keys are never reused",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-OUT-040",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Each record shall carry MLA 9, APA 7, and Chicago notes-bibliography citations as plain text containing no markup.",
+      "standard": "MLA-9",
+      "trace": "docs/CITATION-RULES.md",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-OUT-050",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The CSV manifest shall conform to RFC 4180, preserving commas, quotation marks, and line breaks within field values.",
+      "standard": "RFC-4180",
+      "trace": "src/lib/csv.js",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-OUT-060",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Collections shall be written beneath a parent folder chosen by the user, with one subfolder per collection, falling back to the browser download folder where no folder has been granted.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/DECISIONS.md, Where do snips land on disk",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-OUT-070",
+      "category": "Output",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A capture taken while the side panel is closed, or while folder permission is not granted, shall be retained and written when writing next becomes possible.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "docs/DESIGN.md, Why the side panel owns disk writes",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-VER-010",
+      "category": "Verification tooling",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A verification tool shall confirm a collection's internal consistency and shall detect an altered record, an altered text file, a substituted image, an image of unexpected dimensions, a missing file, and an unreferenced file.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "tools/verify-bundle.mjs",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-VER-020",
+      "category": "Verification tooling",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A verification tool shall resolve every citation key in a generated document against a collection and report any key that does not exist in it.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "tools/check-citations.mjs",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-VER-030",
+      "category": "Verification tooling",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "A verification tool shall compare two collections captured at different times and shall distinguish a differently framed re-capture from a source whose text has changed.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "tools/compare-bundles.mjs",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-SEC-010",
+      "category": "Security",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Neither the extension nor the verification tools shall make any network request at runtime.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "CLAUDE.md, non-negotiable 1",
+      "verification": "Inspection"
+    },
+    {
+      "id": "SC-SEC-020",
+      "category": "Security",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The delivered software shall have no third-party runtime dependencies and shall require no build step, so that what executes is what was delivered.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "CLAUDE.md, non-negotiable 1",
+      "verification": "Inspection"
+    },
+    {
+      "id": "SC-SEC-030",
+      "category": "Security",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The extension shall declare no host permissions and no permission it does not use.",
+      "standard": "CHROME-MV3",
+      "trace": "src/manifest.json",
+      "verification": "Inspection"
+    },
+    {
+      "id": "SC-SEC-040",
+      "category": "Security",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "Access to a web page shall be granted per tab by a deliberate user action, and the extension shall hold no standing access to any site.",
+      "standard": "CHROME-MV3",
+      "trace": "docs/DESIGN.md, the capture pipeline",
+      "verification": "Demonstration"
+    },
+    {
+      "id": "SC-UI-010",
+      "category": "User interface",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "All interface styling shall reference the Human Factors Engineering design tokens, and shall render correctly under both light and dark system settings.",
+      "standard": "WCAG-2.1",
+      "trace": "CLAUDE.md, non-negotiable 5",
+      "verification": "Inspection"
+    },
+    {
+      "id": "SC-UI-020",
+      "category": "User interface",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The interface shall show, for each capture, which bibliographic fields the page did not supply, and shall indicate when a capture records text already captured.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "src/sidepanel/panel.js, missingFields",
+      "verification": "Test"
+    },
+    {
+      "id": "SC-UI-030",
+      "category": "User interface",
+      "priority": "Mandatory",
+      "applicability": "technical",
+      "description": "The selection overlay shall meet a 3:1 non-text contrast ratio against any page it is drawn over, and shall not convey its state by colour alone.",
+      "standard": "WCAG-2.1",
+      "trace": "src/content/snip.js, styleElement",
+      "verification": "Inspection"
+    },
+    {
+      "id": "SC-DEL-010",
+      "category": "Delivery",
+      "priority": "Mandatory",
+      "applicability": "organizational",
+      "description": "A release shall be delivered as a single archive whose contents are drawn only from committed files and which carries a manifest of every file's SHA-256 digest.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "tools/build-release.mjs",
+      "verification": "Inspection"
+    },
+    {
+      "id": "SC-DEL-020",
+      "category": "Delivery",
+      "priority": "Mandatory",
+      "applicability": "organizational",
+      "description": "The delivered archive shall contain everything required to install the extension, verify a collection, and execute this test procedure, without reference to any other artifact.",
+      "standard": "SNIPCITE-DESIGN",
+      "trace": "tools/build-release.mjs, verifyArchive",
+      "verification": "Test"
+    }
+  ],
+  "summary": {
+    "total": 38,
+    "mandatory": 36,
+    "recommended": 2,
+    "optional": 0,
+    "categories": [
+      "Capture",
+      "Metadata",
+      "Integrity",
+      "Output",
+      "Verification tooling",
+      "Security",
+      "User interface",
+      "Delivery"
+    ],
+    "applicability_breakdown": {
+      "technical": 36,
+      "organizational": 2,
+      "informational": 0
+    }
+  }
+}
