@@ -1,0 +1,73 @@
+<!--
+  Options.
+
+  Deliberately thin. Everything that matters day to day lives in the side panel, where the work
+  happens; this page exists for the handful of settings that are set once and the recovery actions
+  you reach for when something is wrong.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnipCite options</title>
+
+<link rel="stylesheet" href="../vendor/hfe/colors.css">
+<link rel="stylesheet" href="../vendor/hfe/typography.css">
+<link rel="stylesheet" href="options.css">
+
+<main>
+  <h1>SnipCite</h1>
+  <p class="version" id="version"></p>
+
+  <section>
+    <h2>Where snips are written</h2>
+    <p id="folder-state" class="state">Checking…</p>
+    <p id="folder-note" class="note" hidden></p>
+    <div class="actions">
+      <button id="choose" type="button">Choose folder</button>
+      <button id="reconnect" type="button" hidden>Reconnect folder</button>
+      <button id="forget" type="button" hidden>Forget folder</button>
+    </div>
+    <p class="help">
+      SnipCite creates one subfolder per collection beneath the folder you choose. Chrome asks you
+      to confirm access again once per browser session — that is the browser's rule for folder
+      access, not a setting SnipCite can turn off.
+    </p>
+  </section>
+
+  <section>
+    <h2>Keyboard shortcuts</h2>
+    <ul id="shortcuts" class="shortcuts"></ul>
+    <p class="help">
+      Rebind these at <code>chrome://extensions/shortcuts</code>. Chrome does not allow an
+      extension to open that page for you, so paste the address into a new tab.
+    </p>
+  </section>
+
+  <section>
+    <h2>Collections</h2>
+    <table id="collections" class="table">
+      <thead>
+        <tr><th>Collection</th><th>Snips</th><th>Waiting</th><th></th></tr>
+      </thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section>
+    <h2>Checking a bundle</h2>
+    <p class="help">
+      A written bundle can be verified from a terminal, with no dependencies beyond Node:
+    </p>
+    <pre class="code">node tools/verify-bundle.mjs "&lt;folder&gt;/&lt;collection&gt;"</pre>
+    <p class="help">
+      It recomputes every hash, confirms each PNG is the size the manifest claims, and regenerates
+      every derived file to compare against what is on disk. And once a model has written something
+      from the bundle:
+    </p>
+    <pre class="code">node tools/check-citations.mjs "&lt;folder&gt;/&lt;collection&gt;" draft.md</pre>
+    <p class="help">
+      which reports any <code>[S0001]</code> citation that does not resolve to a real source.
+    </p>
+  </section>
+</main>
+
+<script type="module" src="options.js"></script>

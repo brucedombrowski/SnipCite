@@ -18,6 +18,11 @@ jobs:
         with:
           node-version: '20'
 
+      - name: Lint the extension
+        # No build step means a moved file or an undeclared permission would otherwise surface
+        # as a blank panel in Chrome rather than as a failure here.
+        run: node tools/lint-extension.mjs
+
       - name: Verify the committed fixture bundle
         run: node tools/verify-bundle.mjs fixtures/sample-bundle
 

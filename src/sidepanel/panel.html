@@ -1,0 +1,65 @@
+<!--
+  The side panel is the app.
+
+  It owns every disk write, because Chrome only re-grants a lapsed directory permission on user
+  activation in a real document — see lib/fsx.js. It is also where the capture log belongs: left
+  open while browsing, it fills up in front of you, which is the whole working rhythm of the tool.
+-->
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SnipCite</title>
+
+<link rel="stylesheet" href="../vendor/hfe/colors.css">
+<link rel="stylesheet" href="../vendor/hfe/typography.css">
+<link rel="stylesheet" href="panel.css">
+
+<header class="bar">
+  <h1 class="brand">SnipCite</h1>
+  <div class="collection-row">
+    <label class="visually-hidden" for="collection">Collection</label>
+    <select id="collection"></select>
+    <button id="new-collection" type="button" class="icon" title="New collection">New</button>
+    <button id="rename-collection" type="button" class="icon" title="Rename this collection">Rename</button>
+  </div>
+</header>
+
+<section id="target" class="target" aria-live="polite">
+  <p class="target-line"><span id="target-label">Checking where snips go…</span></p>
+  <p id="target-note" class="target-note" hidden></p>
+  <div class="target-actions">
+    <button id="choose-folder" type="button">Choose folder</button>
+    <button id="reconnect" type="button" hidden>Reconnect folder</button>
+  </div>
+</section>
+
+<!--
+  These work on a tab that has already granted access through a shortcut, the toolbar icon, or the
+  context menu. Chrome does not grant activeTab from a side panel button, so a fresh tab needs the
+  shortcut first; the title attributes say so, and the error message says so again if it happens.
+-->
+<nav class="capture" aria-label="Capture">
+  <button type="button" data-mode="region"
+          title="Drag a box on the page. On a tab SnipCite has not touched yet, use the keyboard shortcut instead — Chrome only grants page access that way.">
+    <span class="label">Region</span><kbd id="kbd-region"></kbd>
+  </button>
+  <button type="button" data-mode="viewport"
+          title="Capture the whole visible page. On a tab SnipCite has not touched yet, use the keyboard shortcut instead.">
+    <span class="label">Visible page</span><kbd id="kbd-viewport"></kbd>
+  </button>
+  <button type="button" data-mode="quote"
+          title="Capture the selected text verbatim. Select text on the page first.">
+    <span class="label">Quotation</span><kbd id="kbd-quote"></kbd>
+  </button>
+</nav>
+
+<p id="status" class="status" role="status" aria-live="polite"></p>
+
+<main id="list" class="list" aria-label="Captured snips"></main>
+
+<footer class="bar footer">
+  <button id="flush" type="button" class="primary">Write to disk</button>
+  <button id="export" type="button">Export ZIP</button>
+  <button id="undo" type="button" title="Remove the most recent snip">Undo last</button>
+</footer>
+
+<script type="module" src="panel.js"></script>

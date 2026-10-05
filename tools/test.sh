@@ -3,6 +3,10 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+echo "== lint the extension =="
+node tools/lint-extension.mjs
+
+echo
 echo "== verify the committed fixture bundle =="
 node tools/verify-bundle.mjs fixtures/sample-bundle
 

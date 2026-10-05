@@ -43,7 +43,7 @@ No build step. Nothing to compile, no dependencies, no network calls at runtime.
 | Mode | Default shortcut | What it captures |
 |---|---|---|
 | Region | `Ctrl/Cmd+Shift+S` | Drag a box — cropped PNG plus the text of the DOM nodes inside it |
-| Viewport | `Ctrl/Cmd+Shift+V` | The whole visible screen, plus its visible text |
+| Visible page | `Ctrl/Cmd+Shift+Y` | The whole visible screen, plus its visible text |
 | Quotation | `Ctrl/Cmd+Shift+Q` | Highlighted text verbatim, no image, anchored for re-finding |
 
 Rebind under `chrome://extensions/shortcuts`.

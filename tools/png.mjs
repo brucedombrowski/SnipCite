@@ -76,6 +76,52 @@ export function readPngSize(bytes) {
   return { width: buf.readUInt32BE(16), height: buf.readUInt32BE(20) };
 }
 
+/**
+ * Encode an RGBA PNG from a per-pixel function.
+ *
+ * Used only by tools/make-icons.mjs. Keeping the icons generated rather than committed as opaque
+ * binaries means a change to the design is a change to readable code, and the bytes stay
+ * reproducible.
+ *
+ * @param {number} width
+ * @param {number} height
+ * @param {(x: number, y: number) => [number, number, number, number]} pixel
+ * @returns {Buffer}
+ */
+export function rgbaPng(width, height, pixel) {
+  const stride = width * 4;
+  const raw = Buffer.alloc(height * (stride + 1));
+
+  for (let y = 0; y < height; y += 1) {
+    const rowStart = y * (stride + 1);
+    raw[rowStart] = 0;
+    for (let x = 0; x < width; x += 1) {
+      const [r, g, b, a] = pixel(x, y);
+      const p = rowStart + 1 + x * 4;
+      raw[p] = r;
+      raw[p + 1] = g;
+      raw[p + 2] = b;
+      raw[p + 3] = a;
+    }
+  }
+
+  const ihdr = Buffer.alloc(13);
+  ihdr.writeUInt32BE(width, 0);
+  ihdr.writeUInt32BE(height, 4);
+  ihdr[8] = 8;
+  ihdr[9] = 6; // color type: truecolor with alpha
+  ihdr[10] = 0;
+  ihdr[11] = 0;
+  ihdr[12] = 0;
+
+  return Buffer.concat([
+    SIGNATURE,
+    chunk('IHDR', ihdr),
+    chunk('IDAT', deflateSync(raw, { level: 9 })),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
 function chunk(type, data) {
   const head = Buffer.alloc(4);
   head.writeUInt32BE(data.length, 0);
