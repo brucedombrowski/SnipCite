@@ -152,3 +152,14 @@ real: `flushCollection` awaits each download's terminal state, and a download th
 whose notification never arrives — left the promise pending forever, taking the button with it.
 A stuck control with no explanation is worse than a clear failure, so each file now has a finite
 timeout that reports what to check.
+
+### A silent skip is worse than a failure
+
+The browser tests drive Chrome over a global `WebSocket`, which arrived in Node 22. CI was pinned
+to Node 20, so both of them printed `skipped: WebSocket is not defined` and the job reported
+success — for 62 checks that never ran. Exactly the false assurance that the install-based test
+was rejected for.
+
+CI now runs Node 22, and `tools/cdp.mjs` distinguishes the two reasons a browser test cannot
+start. A missing Chrome is a legitimate skip, so the caller exits 0. Anything else — an old Node,
+a failed launch — exits 1 and says why.

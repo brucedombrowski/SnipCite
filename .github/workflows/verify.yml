@@ -16,7 +16,9 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          # 22, not 20: the browser tests drive Chrome over a global WebSocket, which Node 20
+          # does not have. On 20 they skipped silently and the job passed without running them.
+          node-version: '22'
 
       - name: Lint the extension
         # No build step means a moved file or an undeclared permission would otherwise surface

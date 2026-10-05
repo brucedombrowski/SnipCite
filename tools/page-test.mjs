@@ -21,7 +21,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, join, resolve, extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { launch } from './cdp.mjs';
+import { launch, NO_CHROME } from './cdp.mjs';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const PAGES = join(ROOT, 'fixtures', 'pages');
@@ -50,8 +50,14 @@ async function main() {
     browser = await launch();
   } catch (err) {
     server.close();
-    console.log(`skipped: ${err.message}`);
-    process.exit(0);
+    // Only a missing browser is a skip. Anything else — an old Node, a launch failure — means
+    // these checks did not run, and reporting success for that is worse than failing.
+    if (String(err.message).startsWith(NO_CHROME)) {
+      console.log(`skipped: ${err.message.split('\n')[0]}`);
+      process.exit(0);
+    }
+    console.log(`cannot run browser checks: ${err.message}`);
+    process.exit(1);
   }
 
   try {

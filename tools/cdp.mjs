@@ -16,6 +16,12 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+/**
+ * The one condition a caller may legitimately treat as a skip. Everything else that stops a
+ * browser test from running is a fault that should fail.
+ */
+export const NO_CHROME = 'No Chrome found';
+
 const CHROME_CANDIDATES = [
   '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
   '/Applications/Chromium.app/Contents/MacOS/Chromium',
@@ -33,10 +39,19 @@ const CHROME_CANDIDATES = [
  * @returns {Promise<{evaluate, navigate, targets, attach, close}>}
  */
 export async function launch(options = {}) {
+  // Distinguished from a missing browser on purpose. "No Chrome" is a legitimate reason for a
+  // caller to skip; an old Node is a misconfiguration, and silently skipping on it would let a
+  // CI job report success for tests that never ran — which is how this check came to exist.
+  if (typeof WebSocket !== 'function') {
+    throw new Error(
+      `This needs the global WebSocket, which arrived in Node 22. Running Node ${process.versions.node}.`
+    );
+  }
+
   const binary = await findChrome();
   if (!binary) {
     throw new Error(
-      `No Chrome found. Looked in:\n  ${CHROME_CANDIDATES.join('\n  ')}\nSet CHROME_PATH to override.`
+      `${NO_CHROME}. Looked in:\n  ${CHROME_CANDIDATES.join('\n  ')}\nSet CHROME_PATH to override.`
     );
   }
 
