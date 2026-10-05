@@ -77,9 +77,10 @@
     "sidecar": "snips/S0003.json",
     "text": "snips/S0003.txt"
   },
-  "recordHash": "c5b72827d955c6a597c26d7f2f1e62213c0a4afab7fe3c255c8f700fe01ad11f",
-  "schemaVersion": 1,
+  "recordHash": "4a14c4862197fb5d92a9819705065d049546332153b1defb62fd1c9dff1de6ae",
+  "schemaVersion": 2,
   "seq": 3,
+  "sourceHash": "ae99682b19fbab1ff27927837bb8d9cc145ecbfee3f6b1b313c3efac5faeb5f9",
   "user": {
     "note": "Verbatim — quote this one exactly.",
     "planStepId": null,

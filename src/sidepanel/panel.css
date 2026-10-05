@@ -298,6 +298,11 @@ kbd {
   color: var(--badge-warn-fg);
 }
 
+.gap.duplicate {
+  background: var(--badge-dup-bg);
+  color: var(--badge-dup-fg);
+}
+
 .snip-body {
   padding: 0 8px 8px;
   border-top: 1px solid var(--border);

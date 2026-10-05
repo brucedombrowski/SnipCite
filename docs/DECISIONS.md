@@ -163,3 +163,68 @@ was rejected for.
 CI now runs Node 22, and `tools/cdp.mjs` distinguishes the two reasons a browser test cannot
 start. A missing Chrome is a legitimate skip, so the caller exits 0. Anything else — an old Node,
 a failed launch — exits 1 and says why.
+
+---
+
+## 2026-10-05 — What actually makes a snip reproducible
+
+Bruce pushed on the determinism claim from four directions in a row, and the first one broke it.
+
+### "Two snips of the same text but the frame is slightly different size or position?"
+
+They got **different** `contentHash` values, because `imageSha256`, `imageWidth`, and `imageHeight`
+live inside the content block. A single pixel of difference in a drag changed the hash.
+
+Which meant the headline claim — capture the same unchanged page twice and the hash matches — was
+true for viewport and quotation snips and effectively **false for region snips**, since nobody
+drags the same box twice by hand. The documented promise could only be kept by an automated
+capture.
+
+Fixed by splitting the question in two rather than by rewording the promise. `sourceHash` covers
+the content block minus `kind` and the three image fields: what the source said and where it came
+from, independent of how it was framed. `contentHash` keeps its old meaning — this exact capture,
+pixels included — which is what makes a committed bundle a fixed test fixture. Schema version 2.
+
+`kind` is excluded along with the image fields, so a region snip and a quotation of the same
+paragraph share a `sourceHash`. How it was grabbed is not a property of the source.
+
+The side panel now marks a snip whose text was already captured, which is the obvious payoff and
+catches the easy mistake of snipping the same source twice on a long page.
+
+### "Every snip needs to download / hash the entire page source? Or do a real text grab"
+
+A real text grab, and always was: no fetch, no page-source hash. The text comes from the DOM
+already rendered in the tab, scoped to what was selected.
+
+Worth recording *why* the scoped grab is better rather than merely cheaper. A whole-page digest
+sounds stronger and is weaker — real pages carry rotating advertisements, relative timestamps,
+comment counts, and personalization, so a page-level hash differs on nearly every recapture of a
+live site. It would report "changed" constantly and mean nothing. The cost of scoping is that a
+change elsewhere on the page is invisible, which is the right trade: the question worth answering
+is whether the thing you cited still says what you said it said.
+
+### "Viewport can change for the same page if a horizontal or vertical scroll exists. Or different zoom levels"
+
+Correct, and `tools/page-test.mjs` now proves each case against a real browser rather than
+asserting it in prose. Vertical scroll, horizontal scroll, and window size all change which text a
+visible-page snip captures, so all three change its `sourceHash` — which is the right answer,
+because the capture genuinely differed.
+
+What the same tests establish is that this is a property of the *mode*, not of the tool:
+
+| Mode | `sourceHash` reproduces when… |
+|---|---|
+| Quotation | you select the same text — survives scrolling and resizing |
+| Region | you drag around the same text — survives drag jitter, box size, display scale |
+| Visible page | scroll position, window size, and zoom all match |
+
+Prefer a quotation, then a region, for anything meant to be re-checked later. That ordering is now
+in the README and the schema doc, because it is the practical advice that falls out of the design.
+
+### "URLs that don't change on click events could also cause different content, same URL"
+
+Already handled, and worth saying why. The hash is computed from what was captured, not from where
+it came from, so two captures of a single-page app at different states share a `sourceUrl` and
+differ in `sourceHash`. The citation can only name the URL — that is a limitation of citing such a
+page at all rather than of this tool — and `cssSelector`, `scrollY`, and `capturedAt` are recorded
+to help re-find the state.

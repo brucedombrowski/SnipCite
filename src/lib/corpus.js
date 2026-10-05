@@ -165,6 +165,7 @@ export function renderCorpusJsonl(records) {
         imageFile: record.files.image,
         imageSha256: c.imageSha256,
         contentHash: record.contentHash,
+        sourceHash: record.sourceHash,
         citations: record.citations,
         tags: record.user.tags,
         note: record.user.note,

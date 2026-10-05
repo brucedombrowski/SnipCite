@@ -96,20 +96,33 @@ using:
 change can be evaluated against an unchanged corpus and any difference in the result is
 attributable to the prompt.
 
-**Drift becomes visible.** Re-snip a source months later and compare `contentHash`. Different
-means the page changed since you cited it — which is a thing worth knowing before publishing, and
-otherwise nearly impossible to notice.
+**Drift becomes visible.** Re-snip a source months later and compare `sourceHash`. Different means
+the text you cited changed — worth knowing before publishing, and otherwise nearly impossible to
+notice. Compare `sourceHash` rather than `contentHash` for this: `contentHash` includes the image,
+so it would also differ because you drew the box a few pixels differently, which tells you nothing
+about the source.
 
 **Tampering has nowhere to hide.** Editing what a source says and regenerating every derived file
 still fails verification, because `textSha256` and `contentHash` are computed from the text
 itself. `tools/selftest.mjs` tests exactly this case.
 
-### The caveat
+### The caveats
 
-`contentHash` is only stable for genuinely static content. Rotating ads, relative timestamps
-("3 hours ago"), personalization, and A/B tests all hash differently on recapture. That is correct
-behavior — the content really did differ — but it means not every page makes a usable fixture.
-Prefer the stable part of a page when snipping something you intend to re-check.
+`contentHash` is only stable for genuinely static content, captured identically. Rotating ads,
+relative timestamps ("3 hours ago"), personalization, and A/B tests all hash differently on
+recapture — as does drawing the box a few pixels differently. That is correct behavior, but it
+means not every page makes a usable fixture.
+
+Reproducibility also depends on the capture mode, and the difference is large:
+
+| Mode | `sourceHash` reproduces when… |
+|---|---|
+| Quotation | you select the same text — survives scrolling and resizing the window |
+| Region | you drag around the same text — survives drag jitter, box size, display scale |
+| Visible page | scroll position, window size, and zoom all match |
+
+For anything you intend to re-check, prefer a quotation, then a region. Treat a visible-page snip
+as a picture of a moment rather than a reproducible measurement.
 
 ## CI
 

@@ -69,9 +69,10 @@
     "sidecar": "snips/S0002.json",
     "text": "snips/S0002.txt"
   },
-  "recordHash": "b3eef2530bb291bd16311d2fb7f974739513f3709b5c83d9a1dbecb205f9a840",
-  "schemaVersion": 1,
+  "recordHash": "305d00f63a1f37f471fb9ab6551cf5f2429c6b291b762d6ae1121d9a28692c4c",
+  "schemaVersion": 2,
   "seq": 2,
+  "sourceHash": "ce22ea11b2adc4795983027a582b4e5ab8d328eb54602749e68658b669ca7e06",
   "user": {
     "note": "",
     "planStepId": null,

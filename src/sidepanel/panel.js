@@ -279,7 +279,29 @@ async function renderList() {
 
   el('undo').disabled = false;
   el('export').disabled = false;
-  list.replaceChildren(...rows.map(renderSnip));
+
+  list.replaceChildren(...rows.map((row) => renderSnip(row, duplicatesBySource(rows))));
+}
+
+/**
+ * Which snips captured the same text as which others.
+ *
+ * `sourceHash` ignores the framing — the box size, its position, the display's pixel ratio, and
+ * whether it was a region or a quotation — so two snips of the same paragraph share one even
+ * though their images differ. Surfacing that catches the easy mistake of capturing the same
+ * source twice while working through a long page.
+ *
+ * @returns {Map<string, string[]>} source hash to the citation keys sharing it, in sequence order
+ */
+function duplicatesBySource(rows) {
+  const bySource = new Map();
+  for (const row of [...rows].sort((a, b) => a.seq - b.seq)) {
+    const key = row.record.sourceHash;
+    if (!key) continue;
+    if (!bySource.has(key)) bySource.set(key, []);
+    bySource.get(key).push(row.citationKey);
+  }
+  return bySource;
 }
 
 function emptyState() {
@@ -294,7 +316,7 @@ function emptyState() {
   return p;
 }
 
-function renderSnip(row) {
+function renderSnip(row, duplicates) {
   const record = row.record;
 
   const article = document.createElement('article');
@@ -305,7 +327,7 @@ function renderSnip(row) {
   head.className = 'snip-head';
   head.setAttribute('aria-expanded', String(expandedKey === record.citationKey));
 
-  head.append(thumbnail(row), summary(record));
+  head.append(thumbnail(row), summary(record, duplicates));
   head.addEventListener('click', () => {
     expandedKey = expandedKey === record.citationKey ? null : record.citationKey;
     renderList();
@@ -334,7 +356,7 @@ function thumbnail(row) {
   return span;
 }
 
-function summary(record) {
+function summary(record, duplicates) {
   const content = record.content;
 
   const wrap = document.createElement('span');
@@ -353,13 +375,13 @@ function summary(record) {
 
   wrap.append(title, sub);
 
-  const gaps = missingFields(record);
+  const gaps = [...missingFields(record), ...duplicateNote(record, duplicates)];
   if (gaps.length) {
     const row = document.createElement('span');
     row.className = 'gaps';
     for (const gap of gaps) {
       const badge = document.createElement('span');
-      badge.className = `gap${gap.kind === 'frame' ? ' frame' : ''}`;
+      badge.className = `gap${gap.kind ? ` ${gap.kind}` : ''}`;
       badge.textContent = gap.label;
       badge.title = gap.detail;
       row.append(badge);
@@ -368,6 +390,24 @@ function summary(record) {
   }
 
   return wrap;
+}
+
+/**
+ * A note when another snip captured the same text.
+ *
+ * Only shown on the later snip, so the first capture of a source reads as the original rather
+ * than both of them looking like copies of each other.
+ */
+function duplicateNote(record, duplicates) {
+  const sharing = (duplicates && duplicates.get(record.sourceHash)) || [];
+  if (sharing.length < 2 || sharing[0] === record.citationKey) return [];
+  return [{
+    kind: 'duplicate',
+    label: `same text as ${sharing[0]}`,
+    detail:
+      `This captured the same text from the same page as ${sharing[0]}, even though the images differ. ` +
+      'Framing, display scale, and capture mode are all excluded from the comparison.',
+  }];
 }
 
 /**
@@ -447,12 +487,18 @@ function details(row) {
   const hashes = document.createElement('p');
   hashes.className = 'hashes';
   hashes.append(
+    `source  ${shortHash(record.sourceHash)}`,
+    document.createElement('br'),
     `content ${shortHash(record.contentHash)}`,
     document.createElement('br'),
     `record  ${shortHash(record.recordHash)}`,
     document.createElement('br'),
     record.files.image ? record.files.image : 'no image (quotation)'
   );
+  hashes.title =
+    'source: what the page said, independent of how it was framed.\n' +
+    'content: this exact capture, pixels included.\n' +
+    'record: everything, including notes and the time it was taken.';
   body.append(hashes);
 
   const link = document.createElement('a');

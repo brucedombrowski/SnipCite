@@ -1,4 +1,4 @@
-# Record schema, version 1
+# Record schema, version 2
 
 Every record in `manifest.json` has this shape. The sidecar `snips/S0001.json` beside each snip is
 the same object on its own.
@@ -11,12 +11,24 @@ the whole tool rests on.
 
 ## The four blocks
 
-| Block | Covered by `contentHash` | Covered by `recordHash` | Reproduces across captures |
+| Block | `sourceHash` | `contentHash` | `recordHash` |
 |---|---|---|---|
-| `content` | yes | yes | **yes** — same page, same bytes |
-| `capture` | no | yes | no — timestamps, DPR, user agent |
-| `citations` | no | yes | no — MLA embeds the access date |
-| `user` | no | yes | no — notes are edited after the fact |
+| `content`, minus `kind` and the three image fields | yes | yes | yes |
+| `content.kind`, `imageSha256`, `imageWidth`, `imageHeight` | no | yes | yes |
+| `capture` — timestamps, DPR, user agent, scroll | no | no | yes |
+| `citations` — MLA embeds the access date | no | no | yes |
+| `user` — notes and tags, edited after the fact | no | no | yes |
+
+**`sourceHash`** answers *what did the source say, and where did it come from?* It ignores the
+framing entirely — the box size, its position, the display's pixel ratio, and whether the capture
+was a region or a quotation. Two snips of the same text share it.
+
+**`contentHash`** answers *is this the same capture, down to the pixel?* Reproducible only by an
+identical capture, which in practice means an automated one — nobody drags the same box twice.
+This is what makes a committed bundle a fixed test fixture.
+
+**`recordHash`** answers *has this record been altered?* It covers everything, notes included, and
+is expected to move when a note is edited.
 
 `citations` sits outside `content` for one specific reason: an MLA entry ends with
 `Accessed 4 Oct. 2026.` If the rendered citation were hashed into the content block, capturing the
@@ -48,6 +60,9 @@ central claim of SnipCite would be untestable. The same reasoning keeps `accesse
 | `imageHeight` | number | `0` for a quotation |
 | `csl` | object | CSL-JSON `webpage`. No `accessed` — see above |
 | `provenance` | object | Per field, which tier supplied it |
+
+`kind`, `imageSha256`, `imageWidth`, and `imageHeight` describe the capture rather than the
+source, so they are inside `contentHash` but outside `sourceHash`.
 
 **Nothing in this block is ever invented.** A field no extraction tier could supply is `""` or
 `[]`, and `provenance` records `none`. An absent field is information; a guessed one is a
@@ -97,10 +112,38 @@ hash loudly rather than slip through.
 `files.image` is `null` for a quotation. `user.planStepId` is reserved for capture plans and is
 always `null` in this version — reserved now so adding them later needs no migration.
 
-- **`contentHash`** — SHA-256 over canonical JSON of the `content` block.
-- **`recordHash`** — SHA-256 over the whole record with `recordHash` itself removed. Expected to
-  move when a note is edited; `contentHash` is not.
+- **`sourceHash`** — SHA-256 over canonical JSON of the `content` block minus `kind`,
+  `imageSha256`, `imageWidth`, and `imageHeight`.
+- **`contentHash`** — SHA-256 over canonical JSON of the whole `content` block.
+- **`recordHash`** — SHA-256 over the whole record with the digest fields removed and the settled
+  values folded back in. Expected to move when a note is edited; the other two are not.
 - **`bundleHash`** in `snipcite.json` — SHA-256 over the ordered list of `recordHash` values.
+
+## How reproducible is a snip, really?
+
+Not uniformly. It depends entirely on how much geometry the capture mode relies on, and
+`tools/page-test.mjs` pins each of these down against a real browser.
+
+| Mode | `sourceHash` reproduces when… | In practice |
+|---|---|---|
+| **Quotation** | you select the same text | Survives scrolling and resizing the window. The most reliable, because it involves no geometry at all. |
+| **Region** | you drag around the same text | Survives several pixels of drag jitter, a different box size, and a different display scale. Changes if the new box takes in or leaves out a whole line. |
+| **Visible page** | the scroll position, window size, and zoom all match | Vertical scroll, horizontal scroll, and zoom each change what is on screen, and so each genuinely changes what was captured. |
+
+That ordering is worth knowing when capturing something you intend to re-check later: prefer a
+quotation, then a region, and treat a visible-page snip as a picture of a moment rather than a
+reproducible measurement.
+
+Two more cases this model handles correctly, both of which look like problems and are not:
+
+- **A page whose URL does not change** — a single-page app where clicking a tab swaps the content
+  without touching the address bar. Two captures share a `sourceUrl` and differ in `sourceHash`,
+  because the hash is computed from what was captured rather than from where it came from. The
+  citation can only name the URL, which is a limitation of citing such a page at all rather than
+  of this tool; `cssSelector`, `scrollY`, and `capturedAt` are recorded to help re-find the state.
+- **A page that changed around your snip** — an updated sidebar, a new comment count. If the text
+  you captured is unchanged, `sourceHash` is unchanged. That is the intended answer: the thing you
+  cited still says what you said it said.
 
 ---
 

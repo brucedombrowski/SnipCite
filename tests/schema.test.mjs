@@ -107,6 +107,63 @@ test('the same content captured twice gives one contentHash and two recordHashes
   assert.notEqual(first.recordHash, second.recordHash, 'circumstances do not');
 });
 
+test('the same text framed differently keeps one sourceHash', async () => {
+  // The question this field exists to answer. Nobody drags the same box twice, so a digest that
+  // includes the pixels can never be reproduced by hand — and "has this source changed since I
+  // cited it?" has to be answerable without re-creating a drag to the pixel.
+  const first = await build();
+  const widerBox = await build({
+    image: { sha256: 'b'.repeat(64), width: 1452, height: 620 },
+    capture: { ...capture, region: { x: 118, y: 236, width: 726, height: 310 } },
+  });
+
+  assert.equal(first.sourceHash, widerBox.sourceHash, 'the source said the same thing');
+  assert.notEqual(first.contentHash, widerBox.contentHash, 'but they are not the same image');
+});
+
+test('a different display scale keeps one sourceHash', async () => {
+  // Retina versus a scaled external monitor: the same drag produces a different-sized PNG.
+  const retina = await build();
+  const standard = await build({
+    image: { sha256: 'c'.repeat(64), width: 720, height: 306 },
+    capture: { ...capture, devicePixelRatio: 1 },
+  });
+  assert.equal(retina.sourceHash, standard.sourceHash);
+  assert.notEqual(retina.contentHash, standard.contentHash);
+});
+
+test('a region and a quotation of the same text share a sourceHash', async () => {
+  // Same words, same page. How it was grabbed is not a property of the source, so `kind` is
+  // excluded along with the image fields.
+  const region = await build();
+  const quote = await build({ kind: 'quote', image: null });
+  assert.equal(region.sourceHash, quote.sourceHash);
+  assert.notEqual(region.contentHash, quote.contentHash);
+});
+
+test('changed text or metadata changes the sourceHash', async () => {
+  const original = await build();
+  for (const change of [
+    { extractedText: `${TEXT} And one more sentence.` },
+    { page: { ...page, pageTitle: 'A Different Title' } },
+    { page: { ...page, authors: ['Okafor, Ngozi'] } },
+    { page: { ...page, publishedDate: '2020-01-01' } },
+    { page: { ...page, sourceUrl: 'https://elsewhere.test/x' } },
+  ]) {
+    const changed = await build(change);
+    assert.notEqual(changed.sourceHash, original.sourceHash, JSON.stringify(Object.keys(change)));
+  }
+});
+
+test('a swapped image moves contentHash but not sourceHash', async () => {
+  // Tamper detection still works: verify-bundle compares each PNG's own digest to the manifest,
+  // and contentHash covers the field it compares against.
+  const original = await build();
+  const swapped = await build({ image: { ...image, sha256: 'd'.repeat(64) } });
+  assert.notEqual(swapped.contentHash, original.contentHash);
+  assert.equal(swapped.sourceHash, original.sourceHash);
+});
+
 test('changed page content changes the content hash', async () => {
   const original = await build();
   for (const change of [
@@ -131,16 +188,16 @@ test('the access date stays out of the content block', async () => {
   assert.ok(!JSON.stringify(record.content).includes('Accessed'));
 });
 
-test('editing a note moves the record hash but not the content hash', async () => {
+test('editing a note moves the record hash and nothing else', async () => {
   const record = await build();
-  const contentBefore = record.contentHash;
-  const recordBefore = record.recordHash;
+  const { contentHash, sourceHash, recordHash } = record;
 
   record.user.note = 'Checked against the working agreement.';
   await finalizeHashes(record);
 
-  assert.equal(record.contentHash, contentBefore, 'the page did not change');
-  assert.notEqual(record.recordHash, recordBefore, 'the record did');
+  assert.equal(record.contentHash, contentHash, 'the page did not change');
+  assert.equal(record.sourceHash, sourceHash, 'nor did what it said');
+  assert.notEqual(record.recordHash, recordHash, 'the record did');
 });
 
 test('tags are sorted and deduplicated, so equivalent sets hash alike', async () => {
@@ -199,6 +256,7 @@ test('a well-formed record validates and its hashes check out', async () => {
   assert.deepEqual(validateRecord(record), []);
   assert.deepEqual(await verifyRecordHashes(record), []);
   assert.equal(record.schemaVersion, SCHEMA_VERSION);
+  assert.match(record.sourceHash, /^[0-9a-f]{64}$/);
 });
 
 test('tampering is detected', async () => {

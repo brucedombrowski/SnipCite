@@ -1,6 +1,6 @@
 # SnipCite Fixture Bundle
 
-3 sources captured with SnipCite. Bundle hash `ba35b7e2e582e358d3818dd3f23c4b17bc58f6ae1aa2e66b4fd69d4e9cd03a9e`.
+3 sources captured with SnipCite. Bundle hash `4ee129b20cb50e7657f16ad7bc1846d22a865f9036ea79ed56aece13aa05f844`.
 
 ## How to use this corpus
 

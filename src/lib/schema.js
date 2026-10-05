@@ -4,10 +4,22 @@
  * A record has four blocks, and which block a field lives in is the most important decision in
  * this file:
  *
- *   content   Facts about the page. Reproducible — capture the same unchanged page twice and
- *             this block is byte-identical. `contentHash` covers exactly this block, which is
- *             what makes a bundle a committable test fixture and what answers "has this source
- *             changed since I cited it?"
+ *   content   Facts about the page, and the image that was taken of it.
+ *
+ *             Two digests cover this block, because two different questions get asked of it:
+ *
+ *               contentHash  the whole block, pixels included. Reproducible only by an identical
+ *                            capture — which in practice means an automated one, since nobody
+ *                            drags the same box twice. This is what makes a committed bundle a
+ *                            fixed test fixture, and what detects a swapped image.
+ *
+ *               sourceHash   the same block without `kind`, `imageSha256`, `imageWidth`, and
+ *                            `imageHeight` — what the source said and where it came from,
+ *                            independent of how it was framed. Two snips of the same text share
+ *                            it even if one box was a few pixels wider, if the display had a
+ *                            different pixel ratio, or if one was a region and the other a
+ *                            quotation. This is what answers "has this source changed since I
+ *                            cited it?" and "have I already captured this?"
  *
  *   capture   Facts about the act of capturing: timestamps, device pixel ratio, user agent,
  *             scroll position. Expected to differ between two captures of the same content.
@@ -32,7 +44,7 @@ import { sha256Canonical, sha256Text } from './hash.js';
 import { renderCitations } from './citation.js';
 import { parseDateParts, toCslDate, formatIso } from './dates.js';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 /** The capture modes this version knows how to produce. */
 export const KINDS = ['region', 'viewport', 'quote'];
@@ -225,6 +237,7 @@ export async function buildRecord(input) {
     user: normalizedUser,
     files,
     contentHash: '',
+    sourceHash: '',
     recordHash: '',
   };
 
@@ -232,19 +245,35 @@ export async function buildRecord(input) {
 }
 
 /**
- * Recompute both hashes in place and return the record.
+ * Recompute every hash in place and return the record.
  *
- * Called on construction and again whenever a note or tag is edited — `recordHash` is expected
- * to move then, `contentHash` is not.
+ * Called on construction and again whenever a note or tag is edited — `recordHash` is expected to
+ * move then; `contentHash` and `sourceHash` are not.
  */
 export async function finalizeHashes(record) {
   record.contentHash = await sha256Canonical(record.content);
+  record.sourceHash = await sha256Canonical(sourceSubset(record.content));
 
-  // The record hash deliberately excludes the two hash fields themselves, which would otherwise
-  // be self-referential.
-  const { contentHash, recordHash, ...rest } = record;
-  record.recordHash = await sha256Canonical({ ...rest, contentHash: record.contentHash });
+  // The record hash excludes the digest fields themselves, which would otherwise be
+  // self-referential, then folds the settled values back in.
+  const { contentHash, sourceHash, recordHash, ...rest } = record;
+  record.recordHash = await sha256Canonical({
+    ...rest,
+    contentHash: record.contentHash,
+    sourceHash: record.sourceHash,
+  });
   return record;
+}
+
+/**
+ * The content block with everything about the framing removed.
+ *
+ * `kind` goes too: a region snip and a quotation of the same paragraph captured the same text
+ * from the same page, and treating those as different sources would defeat the point.
+ */
+function sourceSubset(content) {
+  const { kind, imageSha256, imageWidth, imageHeight, ...source } = content;
+  return source;
 }
 
 /**
@@ -312,6 +341,7 @@ export const CSV_COLUMNS = [
   { key: 'imageSha256', header: 'image_sha256', get: (r) => r.content.imageSha256 },
   { key: 'textSha256', header: 'text_sha256', get: (r) => r.content.textSha256 },
   { key: 'contentHash', header: 'content_hash', get: (r) => r.contentHash },
+  { key: 'sourceHash', header: 'source_hash', get: (r) => r.sourceHash },
   { key: 'recordHash', header: 'record_hash', get: (r) => r.recordHash },
   { key: 'mla9', header: 'citation_mla9', get: (r) => r.citations.mla9 },
   { key: 'apa7', header: 'citation_apa7', get: (r) => r.citations.apa7 },
@@ -398,6 +428,7 @@ export function validateRecord(record) {
   }
 
   if (!/^[0-9a-f]{64}$/.test(record.contentHash || '')) at('contentHash is not a sha-256 digest');
+  if (!/^[0-9a-f]{64}$/.test(record.sourceHash || '')) at('sourceHash is not a sha-256 digest');
   if (!/^[0-9a-f]{64}$/.test(record.recordHash || '')) at('recordHash is not a sha-256 digest');
 
   return problems;
@@ -417,8 +448,19 @@ export async function verifyRecordHashes(record) {
     );
   }
 
-  const { contentHash, recordHash, ...rest } = record;
-  const expectedRecord = await sha256Canonical({ ...rest, contentHash: record.contentHash });
+  const expectedSource = await sha256Canonical(sourceSubset(record.content));
+  if (expectedSource !== record.sourceHash) {
+    problems.push(
+      `${record.citationKey}: sourceHash is ${record.sourceHash} but its source fields hash to ${expectedSource}`
+    );
+  }
+
+  const { contentHash, sourceHash, recordHash, ...rest } = record;
+  const expectedRecord = await sha256Canonical({
+    ...rest,
+    contentHash: record.contentHash,
+    sourceHash: record.sourceHash,
+  });
   if (expectedRecord !== record.recordHash) {
     problems.push(
       `${record.citationKey}: recordHash is ${record.recordHash} but the record hashes to ${expectedRecord}`

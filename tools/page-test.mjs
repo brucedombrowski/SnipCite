@@ -63,6 +63,7 @@ async function main() {
   try {
     await metadataTests(browser, origin, snipSource);
     await regionTests(browser, origin, snipSource);
+    await stabilityTests(browser, origin, snipSource);
   } finally {
     await browser.close();
     server.close();
@@ -149,13 +150,68 @@ async function regionTests(browser, origin, snipSource) {
   ok('region: a barely-clipped line is excluded', !grazing.includes('MIDDLE BAND TEXT'));
 }
 
+/**
+ * What actually changes a capture, and what does not.
+ *
+ * The reproducibility of a snip is not uniform across the three modes, and the difference is
+ * entirely about how much geometry each one depends on. These assertions pin that down, because
+ * the documented claim is only worth making if it is true of the code.
+ */
+async function stabilityTests(browser, origin, snipSource) {
+  console.log('');
+  console.log('what changes a capture and what does not');
+
+  // --- region: aimed at content, so framing jitter must not change the text ---
+  const tight = await captureRect(browser, `${origin}/scroll.html`, snipSource, {
+    x: 5, y: 310, width: 400, height: 80,
+  });
+  const loose = await captureRect(browser, `${origin}/scroll.html`, snipSource, {
+    // Eleven pixels wider, seven taller, offset by three. A human re-drag, in other words.
+    x: 2, y: 305, width: 411, height: 87,
+  });
+  is('region: a few pixels of drag jitter capture the same text', loose, tight);
+  ok('region: and that text is the band aimed at', tight.includes('BRAVO BAND TEXT'));
+
+  // --- viewport: depends on scroll, which is the point Bruce raised ---
+  const atTop = await captureViewport(browser, `${origin}/scroll.html`, snipSource, { scrollY: 0 });
+  const scrolled = await captureViewport(browser, `${origin}/scroll.html`, snipSource, { scrollY: 600 });
+  ok('viewport: the top of the page captures the first bands', atTop.includes('ALPHA BAND TEXT'));
+  ok('viewport: scrolling past them drops them', !scrolled.includes('ALPHA BAND TEXT'));
+  ok('viewport: and picks up what is now on screen', scrolled.includes('CHARLIE BAND TEXT'));
+  assert_not_equal('viewport: scrolling genuinely changes what was captured', atTop, scrolled);
+
+  // --- viewport: depends on horizontal scroll too ---
+  const left = await captureViewport(browser, `${origin}/scroll.html`, snipSource, { scrollX: 0 });
+  const right = await captureViewport(browser, `${origin}/scroll.html`, snipSource, { scrollX: 1200 });
+  ok('viewport: content off the right edge is not captured', !left.includes('ALPHA FAR RIGHT TEXT'));
+  ok('viewport: scrolling right brings it in', right.includes('ALPHA FAR RIGHT TEXT'));
+
+  // --- viewport: depends on zoom, because zoom changes how much fits on screen ---
+  // Zooming in means fewer CSS pixels fit on screen, so less of the page is captured. The bands
+  // are 300px tall, so a 250px viewport cannot reach the second one.
+  const wide = await captureViewport(browser, `${origin}/scroll.html`, snipSource, { width: 1200, height: 900 });
+  const zoomed = await captureViewport(browser, `${origin}/scroll.html`, snipSource, { width: 1200, height: 250 });
+  ok('viewport: a tall window reaches the third band', wide.includes('CHARLIE BAND TEXT'));
+  ok('viewport: zoomed in, less of the page fits', !zoomed.includes('BRAVO BAND TEXT'));
+  ok('viewport: what remains is still captured', zoomed.includes('ALPHA BAND TEXT'));
+  assert_not_equal('viewport: zoom genuinely changes what was captured', wide, zoomed);
+
+  // --- quote: no geometry at all, so nothing above can move it ---
+  const quoteA = await captureQuote(browser, `${origin}/scroll.html`, snipSource, '#c p', { scrollY: 0 });
+  const quoteB = await captureQuote(browser, `${origin}/scroll.html`, snipSource, '#c p', { scrollY: 600, width: 500, height: 300 });
+  is('quote: the same selection survives scroll and a resized window', quoteB, quoteA);
+  ok('quote: and it is the text that was selected', quoteA.includes('CHARLIE BAND TEXT'));
+}
+
 /* ---------------------------------------------------------------- driving the page */
 
 /**
  * Load the content script into the page with a stubbed chrome.runtime, then call its listener.
  */
 async function capture(browser, url, snipSource, mode) {
-  await browser.navigate(url);
+  // A null url means "the page is already set up" — navigating again would discard the scroll
+  // position or the text selection the caller just arranged.
+  if (url) await browser.navigate(url);
   return browser.evaluate(`(async () => {
     let listener = null;
     window.chrome = { runtime: { onMessage: { addListener: (fn) => { listener = fn; } } } };
@@ -163,6 +219,38 @@ async function capture(browser, url, snipSource, mode) {
     ${snipSource}
     return await new Promise((resolve) => listener({ type: 'snipcite:begin', mode: ${JSON.stringify(mode)} }, null, resolve));
   })()`);
+}
+
+/**
+ * A viewport capture under a given scroll position and window size.
+ */
+async function captureViewport(browser, url, snipSource, { scrollX = 0, scrollY = 0, width = 1200, height = 900 } = {}) {
+  await browser.setViewport({ width, height });
+  await browser.navigate(url);
+  await browser.evaluate(`window.scrollTo(${scrollX}, ${scrollY})`);
+  const result = await capture(browser, null, snipSource, 'viewport');
+  await browser.clearViewport();
+  return result.text;
+}
+
+/**
+ * A quotation capture of whatever a selector matches, under a given scroll position and size.
+ */
+async function captureQuote(browser, url, snipSource, selector, { scrollY = 0, width = 1200, height = 900 } = {}) {
+  await browser.setViewport({ width, height });
+  await browser.navigate(url);
+  await browser.evaluate(`
+    window.scrollTo(0, ${scrollY});
+    const range = document.createRange();
+    range.selectNodeContents(document.querySelector(${JSON.stringify(selector)}));
+    const selection = window.getSelection();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    true;
+  `);
+  const result = await capture(browser, null, snipSource, 'quote');
+  await browser.clearViewport();
+  return result.text;
 }
 
 /**
@@ -229,6 +317,16 @@ function is(label, actual, expected) {
   console.log(`  FAIL  ${label}`);
   console.log(`        expected ${JSON.stringify(expected)}`);
   console.log(`        actual   ${JSON.stringify(actual)}`);
+}
+
+function assert_not_equal(label, a, b) {
+  checks += 1;
+  if (a !== b) {
+    console.log(`  ok    ${label}`);
+    return;
+  }
+  failures += 1;
+  console.log(`  FAIL  ${label} (both were ${JSON.stringify(String(a).slice(0, 60))})`);
 }
 
 function ok(label, condition) {

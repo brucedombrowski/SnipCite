@@ -7,6 +7,10 @@ the provenance — source URL, page title, author, publication date, access time
 hash, and a formatted MLA / APA / Chicago citation — then writes it all into a self-contained
 folder under a parent directory you choose.
 
+Nothing is fetched. The text is read from the DOM already rendered in front of you — the exact
+characters the page served, scoped to what you selected — so a snip costs no network request and
+is not an OCR guess.
+
 ## Why
 
 Two problems, one tool.
@@ -20,10 +24,10 @@ where it came from.
 script, or podcast notes, the model can only be as honest as its inputs are verifiable.
 SnipCite squeezes hallucination from two directions:
 
-- **Deterministic capture.** The same page content produces the same `contentHash`. Text comes
-  from the DOM — exact, not OCR'd. Nothing is ever inferred or invented; an unknown author
-  stays empty. A bundle is a fixed, verifiable input, so it can be committed to a repo and used
-  as a test fixture.
+- **Deterministic capture.** The same text from the same page produces the same `sourceHash`,
+  whatever size you drew the box or what display you were on. Text comes from the DOM — exact,
+  not OCR'd. Nothing is ever inferred or invented; an unknown author stays empty. A bundle is a
+  fixed, verifiable input, so it can be committed to a repo and used as a test fixture.
 - **Checkable grounding.** Every snip gets a stable key, `S0001`. You tell the model to cite
   only those keys. Then `tools/check-citations.mjs` mechanically confirms every citation in the
   output resolves to a real snip, and reports which snips went unused. A claim with no key is
@@ -123,9 +127,16 @@ These are design constraints, documented up front rather than discovered later.
 - **Chrome throttles tab capture to roughly 2 per second.** Rapid snips are queued, not dropped.
 - **Cross-origin iframe content is unreadable.** Pixels capture fine; the record notes that the
   region overlapped a frame whose text and metadata were inaccessible.
+- **A snip's reproducibility depends on its mode.** A quotation reproduces whenever you select
+  the same text, and survives scrolling and resizing. A region survives drag jitter, a different
+  box size, and a different display scale, but changes if the new box takes in a whole extra
+  line. A visible-page snip depends on scroll position, window size, and zoom — all three change
+  what is on screen, so all three change what was captured. Prefer a quotation, then a region,
+  for anything you intend to re-check later.
 - **`contentHash` is only stable for genuinely static content.** Pages with rotating ads,
   relative timestamps ("3 hours ago"), or personalization hash differently on recapture. That
-  is correct behavior — but it means not every page makes a usable test fixture.
+  is correct behavior — but it means not every page makes a usable test fixture. `sourceHash`
+  is the more forgiving of the two and the one to compare when asking whether a source changed.
 - **DRM-protected video may capture as black frames.**
 - **Folder permission usually needs one re-grant click per browser restart.** Chrome's File
   System Access API is built that way. The panel shows a single **Reconnect folder** button.

@@ -59,21 +59,46 @@ document: same problem, plus a lifetime to manage. Downloads only: no choice of 
 download entry per file. Downloads survives as the fallback when no folder has been chosen, so the
 tool is never dead in a locked-down Chrome.
 
-## Why `contentHash` and `recordHash` are separate
+## Why there are three hashes
 
-Determinism is only testable if what *should* reproduce is separated from what *cannot*.
+Determinism is only testable if what *should* reproduce is separated from what *cannot*. Three
+different questions get asked of a snip, and one digest cannot answer all of them.
 
-- `contentHash` covers the page: URL, metadata, extracted text, image digest. Capture the same
-  unchanged page twice and it matches.
-- `recordHash` adds the circumstances: timestamps, device pixel ratio, user agent, notes. It is
-  *expected* to differ between two captures of the same content.
-- `bundleHash` covers the ordered record hashes, giving a whole bundle one identity.
+- **`sourceHash`** — *what did the source say?* The content block minus `kind` and the three image
+  fields. Ignores the framing entirely, so two snips of the same text share it even if one box was
+  wider, the display had a different pixel ratio, or one was a region and the other a quotation.
+- **`contentHash`** — *is this the same capture, down to the pixel?* The whole content block. What
+  makes a committed bundle a fixed test fixture.
+- **`recordHash`** — *has this record been altered?* Everything, notes included. Expected to move
+  when a note is edited.
+- **`bundleHash`** — the ordered record hashes, giving a whole bundle one identity.
 
-With a single hash, every capture would be unique, "has this source changed since I cited it?"
-would be unanswerable, and no bundle could serve as a test fixture.
+`sourceHash` exists because the original two were not enough. The image fields are inside the
+content block, so a single pixel of difference in a drag changed `contentHash` — which meant that
+for region snips, the headline claim ("capture the same page twice and the hash matches") was true
+only of an automated capture. Nobody drags the same box twice. The hash that answers *has this
+source changed since I cited it?* had to stop depending on how the box was drawn.
 
-The rendered citation strings sit outside the content block for the same reason: MLA ends with
+The rendered citation strings sit outside the content block for a related reason: MLA ends with
 `Accessed 4 Oct. 2026.`, so hashing them would make the content hash change daily.
+
+## Why the text grab is scoped, and why nothing is fetched
+
+A snip never downloads the page and never hashes its source. The text comes from the DOM already
+rendered in the tab, scoped to what was selected.
+
+Both halves of that are deliberate. Re-fetching would cost a request, could return something
+different from what is on screen, and would fail outright behind a login — and the rendered DOM is
+the authoritative account of what the person actually saw.
+
+Scoping matters more. A whole-page digest sounds stronger and is weaker: real pages carry rotating
+advertisements, relative timestamps, comment counts, and personalization, so a page-level hash
+differs on nearly every recapture of a live site. It would report "changed" constantly and mean
+nothing. A region-scoped grab is dramatically more stable, which is what makes `sourceHash` worth
+comparing at all.
+
+The cost is that a change elsewhere on the page is invisible. That is the right trade: the question
+worth answering is whether *the thing you cited* still says what you said it said.
 
 ## Why the verifier was written before the writer
 

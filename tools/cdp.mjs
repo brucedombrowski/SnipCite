@@ -218,6 +218,18 @@ export async function launch(options = {}) {
       return data;
     },
 
+    /**
+     * Resize the viewport, which is also how browser zoom is simulated: zooming changes how many
+     * CSS pixels fit on screen, which is what a different width expresses.
+     */
+    async setViewport({ width, height, deviceScaleFactor = 1 }) {
+      await send('Emulation.setDeviceMetricsOverride', { width, height, deviceScaleFactor, mobile: false });
+    },
+
+    async clearViewport() {
+      await send('Emulation.clearDeviceMetricsOverride');
+    },
+
     async close() {
       browser.close();
       child.kill();

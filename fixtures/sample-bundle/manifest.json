@@ -1,6 +1,6 @@
 {
   "collection": {
-    "bundleHash": "ba35b7e2e582e358d3818dd3f23c4b17bc58f6ae1aa2e66b4fd69d4e9cd03a9e",
+    "bundleHash": "4ee129b20cb50e7657f16ad7bc1846d22a865f9036ea79ed56aece13aa05f844",
     "createdAt": "2026-10-04T14:20:00Z",
     "domains": {
       "example-space-agency.test": 1,
@@ -15,7 +15,7 @@
       "viewport": 1
     },
     "lastKey": "S0003",
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "snipCount": 3,
     "title": "SnipCite Fixture Bundle",
     "tool": "SnipCite",
@@ -110,9 +110,10 @@
         "sidecar": "snips/S0001.json",
         "text": "snips/S0001.txt"
       },
-      "recordHash": "f05ab330aad483202fa9daf4776efb089f1aabb96c39c04677cbac0946fbe1d5",
-      "schemaVersion": 1,
+      "recordHash": "d8e9fed0ede2d7e4ac70bd3b6ced7e02a48440e0f71d34afb8fde9a60a1dfe64",
+      "schemaVersion": 2,
       "seq": 1,
+      "sourceHash": "e8daa60f06119f5f155dc7197cd30787cf2d550c3bd48f75954808949d157b15",
       "user": {
         "note": "Freeze-date rule is the part people get wrong.",
         "planStepId": null,
@@ -193,9 +194,10 @@
         "sidecar": "snips/S0002.json",
         "text": "snips/S0002.txt"
       },
-      "recordHash": "b3eef2530bb291bd16311d2fb7f974739513f3709b5c83d9a1dbecb205f9a840",
-      "schemaVersion": 1,
+      "recordHash": "305d00f63a1f37f471fb9ab6551cf5f2429c6b291b762d6ae1121d9a28692c4c",
+      "schemaVersion": 2,
       "seq": 2,
+      "sourceHash": "ce22ea11b2adc4795983027a582b4e5ab8d328eb54602749e68658b669ca7e06",
       "user": {
         "note": "",
         "planStepId": null,
@@ -283,9 +285,10 @@
         "sidecar": "snips/S0003.json",
         "text": "snips/S0003.txt"
       },
-      "recordHash": "c5b72827d955c6a597c26d7f2f1e62213c0a4afab7fe3c255c8f700fe01ad11f",
-      "schemaVersion": 1,
+      "recordHash": "4a14c4862197fb5d92a9819705065d049546332153b1defb62fd1c9dff1de6ae",
+      "schemaVersion": 2,
       "seq": 3,
+      "sourceHash": "ae99682b19fbab1ff27927837bb8d9cc145ecbfee3f6b1b313c3efac5faeb5f9",
       "user": {
         "note": "Verbatim — quote this one exactly.",
         "planStepId": null,
@@ -296,6 +299,6 @@
       }
     }
   ],
-  "schemaVersion": 1,
+  "schemaVersion": 2,
   "tool": "SnipCite"
 }

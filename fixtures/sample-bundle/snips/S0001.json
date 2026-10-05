@@ -86,9 +86,10 @@
     "sidecar": "snips/S0001.json",
     "text": "snips/S0001.txt"
   },
-  "recordHash": "f05ab330aad483202fa9daf4776efb089f1aabb96c39c04677cbac0946fbe1d5",
-  "schemaVersion": 1,
+  "recordHash": "d8e9fed0ede2d7e4ac70bd3b6ced7e02a48440e0f71d34afb8fde9a60a1dfe64",
+  "schemaVersion": 2,
   "seq": 1,
+  "sourceHash": "e8daa60f06119f5f155dc7197cd30787cf2d550c3bd48f75954808949d157b15",
   "user": {
     "note": "Freeze-date rule is the part people get wrong.",
     "planStepId": null,
