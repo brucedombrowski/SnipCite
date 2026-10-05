@@ -13,3 +13,6 @@ scratch/
 # exception, and it holds synthetic content only.
 captures/
 bundles/
+
+# Release artifacts, built from a commit rather than committed.
+dist/
