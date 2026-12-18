@@ -51,7 +51,7 @@ Author, A. A. (2026, March 11). Page title. Site Name. URL
 - **Redundant site name** — dropped when it equals the author.
 
 **One deliberate departure.** APA wants sentence case for titles. SnipCite keeps the page's own
-capitalization, because mechanically lowercasing a title mangles `NASA`, `ISS`, `PIRN`, and every
+capitalization, because mechanically lowercasing a title mangles `NASA`, `ESA`, `API`, and every
 other acronym this tool is pointed at. Preserving the source is the lesser error, and it is
 consistent with never altering captured content.
 

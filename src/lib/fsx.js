@@ -174,8 +174,8 @@ export async function removeEntry(dir, relativePath) {
  * name that Windows then cannot open.
  *
  * Unlike the slug used for filenames, this preserves the title's spacing and capitalization. A
- * folder is something a person navigates to, and `Boeing ISS Ops 2026-10` is easier to find than
- * `boeing-iss-ops-2026-10`.
+ * folder is something a person navigates to, and `Acme Flight Ops 2026-10` is easier to find than
+ * `acme-flight-ops-2026-10`.
  */
 export function safeFolderName(title) {
   // Reserved device names on Windows, which cannot be used even with an extension.

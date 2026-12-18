@@ -123,9 +123,9 @@ test('MLA always carries an access date, since that is the point of the record',
 });
 
 test('a corporate name is never inverted and never split', () => {
-  const corp = with_({ author: [{ literal: 'Boeing Defense, Space & Security' }], 'container-title': 'Example Portal' });
+  const corp = with_({ author: [{ literal: 'Acme Aerospace, Space & Defense' }], 'container-title': 'Example Portal' });
   for (const text of Object.values(renderCitations(corp))) {
-    assert.ok(text.includes('Boeing Defense, Space & Security'), text);
+    assert.ok(text.includes('Acme Aerospace, Space & Defense'), text);
   }
 });
 
@@ -159,8 +159,8 @@ test('double quotes inside a title drop to single quotes so the title stays legi
 });
 
 test('terminal punctuation is never doubled', () => {
-  const question = with_({ title: 'What Is a PIRN?' });
-  assert.ok(renderMla9(question).includes('"What Is a PIRN?" Example'), 'no period after the question mark');
+  const question = with_({ title: 'What Is a TLE?' });
+  assert.ok(renderMla9(question).includes('"What Is a TLE?" Example'), 'no period after the question mark');
   assert.ok(!renderMla9(question).includes('?."'));
 
   const abbreviated = with_({ author: [{ literal: 'Example Standards Office, Inc.' }] });
@@ -169,8 +169,8 @@ test('terminal punctuation is never doubled', () => {
 
 test('a title case preserves the page\'s own capitalization', () => {
   // Sentence-casing would mangle NASA, ISS, and every other acronym this tool is pointed at.
-  const acronyms = with_({ title: 'NASA and ISS Payload PIRN Handling' });
-  assert.ok(renderApa7(acronyms).includes('NASA and ISS Payload PIRN Handling'));
+  const acronyms = with_({ title: 'NASA and ESA Payload API Handling' });
+  assert.ok(renderApa7(acronyms).includes('NASA and ESA Payload API Handling'));
 });
 
 test('an empty object renders empty rather than throwing', () => {
