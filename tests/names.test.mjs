@@ -25,8 +25,8 @@ test('a single word is an organization, not a surname', () => {
 });
 
 test('a CSL object passes through, literals included', () => {
-  assert.deepEqual(normalizeNames([{ literal: 'Boeing Defense, Space & Security' }]),
-    [{ literal: 'Boeing Defense, Space & Security' }]);
+  assert.deepEqual(normalizeNames([{ literal: 'Acme Aerospace, Space & Defense' }]),
+    [{ literal: 'Acme Aerospace, Space & Defense' }]);
   assert.deepEqual(normalizeNames([{ family: 'Okafor', given: 'Ngozi' }]),
     [{ family: 'Okafor', given: 'Ngozi' }]);
   assert.deepEqual(normalizeNames([{ family: 'Okafor' }]), [{ family: 'Okafor' }]);

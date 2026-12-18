@@ -13,7 +13,7 @@ import { safeFolderName } from '../src/lib/fsx.js';
 
 test('an ordinary title keeps its spacing and capitalization', () => {
   // Unlike a filename slug: a folder is something a person navigates to.
-  assert.equal(safeFolderName('Boeing ISS Ops 2026-10'), 'Boeing ISS Ops 2026-10');
+  assert.equal(safeFolderName('Acme Flight Ops 2026-10'), 'Acme Flight Ops 2026-10');
 });
 
 test('characters Windows forbids are replaced', () => {

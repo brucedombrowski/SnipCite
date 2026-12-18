@@ -56,7 +56,7 @@ Rebind under `chrome://extensions/shortcuts`.
 
 ```
 <parent folder you picked>/
-  Boeing-ISS-Ops-2026-10/        # one collection = one bundle
+  Acme-Flight-Ops-2026-10/        # one collection = one bundle
     snipcite.json                # descriptor: id, title, schemaVersion, counts, bundleHash
     manifest.json                # every record, full fidelity, canonical JSON
     manifest.csv                 # flat table, RFC 4180, one row per snip
@@ -78,7 +78,7 @@ prompt-and-verify loop.
 ## Verifying a bundle
 
 ```sh
-node tools/verify-bundle.mjs path/to/Boeing-ISS-Ops-2026-10
+node tools/verify-bundle.mjs path/to/Acme-Flight-Ops-2026-10
 ```
 
 Recomputes every hash, validates every record against the schema, and checks that
